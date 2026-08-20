@@ -1,0 +1,16 @@
+---
+description: After each DAY milestone, update docs/dev-log.md before stopping
+alwaysApply: true
+---
+
+# Day 完成必须更新开发日志
+
+每完成五日计划中的 **一个完整 DAY**（Done 定义全部满足、准备停下或准备开下一天）时：
+
+1. **必须**更新 [`docs/dev-log.md`](docs/dev-log.md)：补该日「做了什么」「遇到的问题/处理」「验收复查要点」。
+2. 同步改阶段总览表里该 DAY 的状态。
+3. 保持日志**短、精炼**，验收回顾用，不写流水账。
+4. 未完成整个 DAY 时不要提前标「完成」；可记「进行中」一句即可。
+5. 除用户明确要求外，更新日志后不要顺手开下一个 DAY。
+
+Day 范围以 `docs/07-5-day-plan.md` 为准。
