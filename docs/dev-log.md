@@ -10,7 +10,8 @@
 |------|------|------|
 | M0 设计 | 完成 | 零基预算 PRD / 流程 / 原型 / ER / API / Schema / 五日计划 |
 | Day1 地基 | 完成 | FastAPI + SQLite + LLM Adapter + health/enums |
-| Day2–5 | 未开始 | 零基/审批/流水 → 小程序 → 分析 → 演示 |
+| Day2 核心 | 完成 | 零基收入、解析+规则审批、流水 CRUD、单测 |
+| Day3–5 | 未开始 | 小程序 → 分析 → 演示 |
 
 ---
 
@@ -62,9 +63,40 @@ cd backend
 
 ---
 
+## Day2 · 零基 + 解析审批 + 流水
+
+**做了什么**
+
+- 收入 CRUD + **分单位零基平衡校验**（差 1 分 → `ZERO_BASED_UNBALANCED`）；`GET /v1/buckets/snapshot`。
+- 规则引擎定 `approve/warn/reject`（储蓄仓至少 warn）；LLM 只生成审批文案，失败回落模板。
+- `parse-expense` / `approve-spend` / `parse-and-approve`；LLM 失败时 **heuristic 回退**（保证可测、可演示）。
+- 支出流水 CRUD；服务端重算审批；`reject` 且无 override → `SPEND_REJECTED`；`llm_calls` 落库。
+- 附带 `GET /v1/dashboard/summary`（给 Day3 用）。
+- 单测：审批规则、黄金句 heuristic、零基/闭环 API、`llm_calls`（`pytest` **11 passed**）。
+
+**遇到的问题**
+
+| 问题 | 处理 |
+|------|------|
+| 黄金集若绑死真实 Ollama 会脆 | 单测走 heuristic；线上仍优先 LLM，失败再回退 |
+| Windows 缺 `tzdata` 时 `ZoneInfo` 不稳 | requirements 增加 `tzdata` |
+| 客户端可能篡改 `approval_status` | 入库时服务端按规则重算 status |
+| 测试库与开发库串路径 | conftest 用临时 `DATABASE_PATH` + 清 settings 缓存 |
+
+**验收复查**
+
+```text
+cd backend
+.\.venv\Scripts\python -m pytest -q
+# POST /v1/incomes（平衡/不平衡）
+# POST /v1/ai/parse-and-approve
+# POST /v1/transactions → GET /v1/buckets/snapshot
+```
+
+---
+
 ## 后续提醒（未做，勿当成已完成）
 
-- Day2：零基收入 API、解析+规则审批、流水 CRUD、黄金集单测  
 - Day3：Taro 小程序确认卡闭环  
 - Day4：分仓页 + 月度分析  
 - Day5：seed/reset、README、录屏、简历量化指标  

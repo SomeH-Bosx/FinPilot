@@ -1,7 +1,11 @@
 from fastapi import APIRouter
 
-from app.api.v1 import health, meta
+from app.api.v1 import ai, dashboard, health, incomes, meta, transactions
 
 api_router = APIRouter(prefix="/v1")
 api_router.include_router(health.router)
 api_router.include_router(meta.router)
+api_router.include_router(incomes.router)
+api_router.include_router(transactions.router)
+api_router.include_router(ai.router)
+api_router.include_router(dashboard.router)

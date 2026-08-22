@@ -1,0 +1,315 @@
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from typing import Any
+
+from pydantic import ValidationError
+
+from app.core.errors import AiParseFailedError, LlmUnavailableError
+from app.core.money import cents_to_yuan, yuan_to_cents
+from app.core.timeutil import default_reference_now, month_from_occurred
+from app.llm.factory import get_provider
+from app.llm.prompts.schemas import (
+    BUCKET_HINT,
+    EXPENSE_EXTRACT_SCHEMA,
+    SPEND_APPROVAL_SCHEMA,
+    SYSTEM_PROMPT,
+)
+from app.schemas.common import ExpenseExtractModel, SpendApprovalModel
+from app.services.approval import (
+    decide_approval,
+    template_reason,
+    template_suggestion,
+)
+from app.services.buckets import remaining_before_cents_for
+from app.services.heuristic_parse import heuristic_parse_expense
+from app.services.llm_log import log_llm_call
+
+
+def _normalize_extract(
+    model: ExpenseExtractModel,
+    *,
+    raw_text: str,
+) -> ExpenseExtractModel:
+    data = model.model_dump()
+    data["raw_text_echo"] = raw_text
+    if data["intent"] == "expense" and (
+        data.get("amount") is None or data.get("bucket") is None
+    ):
+        data["needs_clarification"] = True
+        if not data.get("clarify_question"):
+            if data.get("amount") is None:
+                data["clarify_question"] = "这笔消费大概花了多少元？"
+            else:
+                data["clarify_question"] = "应记入哪个预算仓？"
+    return ExpenseExtractModel.model_validate(data)
+
+
+async def _llm_structured(
+    db: sqlite3.Connection,
+    *,
+    user_id: int | None,
+    purpose: str,
+    messages: list[dict[str, Any]],
+    schema: dict,
+    temperature: float,
+) -> dict[str, Any]:
+    provider = get_provider()
+    started = time.perf_counter()
+    last_error: Exception | None = None
+    for _ in range(2):
+        try:
+            result = await provider.complete_structured(
+                purpose=purpose,
+                messages=messages,
+                schema=schema,
+                temperature=temperature,
+            )
+            latency_ms = int((time.perf_counter() - started) * 1000)
+            log_llm_call(
+                db,
+                user_id=user_id,
+                provider=provider.name,
+                model=provider.model,
+                purpose=purpose,
+                latency_ms=latency_ms,
+                ok=True,
+            )
+            return result
+        except (LlmUnavailableError, AiParseFailedError, ValidationError) as exc:
+            last_error = exc
+            continue
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            continue
+
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    log_llm_call(
+        db,
+        user_id=user_id,
+        provider=provider.name,
+        model=provider.model,
+        purpose=purpose,
+        latency_ms=latency_ms,
+        ok=False,
+        error=str(last_error) if last_error else "unknown",
+    )
+    raise AiParseFailedError(str(last_error) if last_error else "LLM failed")
+
+
+async def parse_expense(
+    db: sqlite3.Connection,
+    *,
+    user_id: int,
+    text: str,
+    reference_now: str | None = None,
+    use_heuristic_only: bool = False,
+) -> dict[str, Any]:
+    ref = reference_now or default_reference_now()
+    extract: ExpenseExtractModel | None = None
+    source = "heuristic"
+
+    if not use_heuristic_only:
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT + BUCKET_HINT},
+            {
+                "role": "user",
+                "content": f"reference_now: {ref}\nuser_text: {text}",
+            },
+        ]
+        try:
+            raw = await _llm_structured(
+                db,
+                user_id=user_id,
+                purpose="parse_expense",
+                messages=messages,
+                schema=EXPENSE_EXTRACT_SCHEMA,
+                temperature=0.1,
+            )
+            extract = _normalize_extract(
+                ExpenseExtractModel.model_validate(raw),
+                raw_text=text,
+            )
+            source = "llm"
+        except Exception:  # noqa: BLE001 — fallback
+            extract = None
+
+    if extract is None:
+        extract = _normalize_extract(
+            heuristic_parse_expense(text, reference_now=ref),
+            raw_text=text,
+        )
+        source = "heuristic"
+
+    if extract.intent == "income":
+        return {
+            "route": "income",
+            "message": "检测到收入表述，请前往零基分仓",
+            "hint_amount": extract.amount,
+            "parse_source": source,
+        }
+
+    bucket_labels = {
+        r["code"]: r["name_zh"]
+        for r in db.execute("SELECT code, name_zh FROM budget_buckets")
+    }
+    account_labels = {
+        r["code"]: r["name_zh"]
+        for r in db.execute("SELECT code, name_zh FROM accounts")
+    }
+    return {
+        "route": "expense",
+        "parse": {
+            "amount": extract.amount,
+            "currency": extract.currency,
+            "bucket": extract.bucket,
+            "account": extract.account,
+            "merchant": extract.merchant,
+            "note": extract.note,
+            "occurred_at": extract.occurred_at,
+            "confidence": extract.confidence,
+            "needs_clarification": extract.needs_clarification,
+            "clarify_question": extract.clarify_question,
+            "raw_text": extract.raw_text_echo,
+        },
+        "display": {
+            "bucket_label": (
+                bucket_labels.get(extract.bucket) if extract.bucket else None
+            ),
+            "account_label": (
+                account_labels.get(extract.account) if extract.account else None
+            ),
+            "occurred_at_label": extract.occurred_at,
+        },
+        "parse_source": source,
+    }
+
+
+async def approve_spend(
+    db: sqlite3.Connection,
+    *,
+    user_id: int,
+    amount: float,
+    bucket: str,
+    occurred_at: str,
+    merchant: str | None = None,
+    note: str | None = None,
+    skip_llm: bool = False,
+) -> dict[str, Any]:
+    amount_cents = yuan_to_cents(amount)
+    limit_cents, spent_cents, remaining_before = remaining_before_cents_for(
+        db,
+        user_id=user_id,
+        bucket=bucket,
+        occurred_at=occurred_at,
+    )
+    decision = decide_approval(
+        amount_cents=amount_cents,
+        remaining_before_cents=remaining_before,
+        bucket=bucket,
+    )
+    remaining_after = remaining_before - amount_cents
+    bucket_label = db.execute(
+        "SELECT name_zh FROM budget_buckets WHERE code = ?",
+        (bucket,),
+    ).fetchone()
+    label = bucket_label["name_zh"] if bucket_label else bucket
+
+    ctx = {
+        "status": decision.status,
+        "bucket": bucket,
+        "amount": amount,
+        "limit": cents_to_yuan(limit_cents),
+        "spent": cents_to_yuan(spent_cents),
+        "remaining_before": cents_to_yuan(remaining_before),
+        "remaining_after_if_posted": cents_to_yuan(remaining_after),
+        "merchant": merchant,
+        "note": note,
+    }
+
+    reason = template_reason(
+        status=decision.status,
+        bucket_label=label,
+        amount_yuan=amount,
+        remaining_before_yuan=ctx["remaining_before"],
+        remaining_after_yuan=ctx["remaining_after_if_posted"],
+    )
+    suggestion = template_suggestion(status=decision.status, bucket=bucket)
+
+    if not skip_llm:
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    "根据下列已确定的审批上下文写 reason/suggestion；"
+                    "echo_status 必须原样回显 status；禁止改数字。\n"
+                    + json.dumps(ctx, ensure_ascii=False)
+                ),
+            },
+        ]
+        try:
+            raw = await _llm_structured(
+                db,
+                user_id=user_id,
+                purpose="spend_approval",
+                messages=messages,
+                schema=SPEND_APPROVAL_SCHEMA,
+                temperature=0.2,
+            )
+            model = SpendApprovalModel.model_validate(raw)
+            if model.echo_status == decision.status:
+                reason = model.reason
+                suggestion = model.suggestion
+        except Exception:  # noqa: BLE001 — template fallback
+            pass
+
+    return {
+        "status": decision.status,
+        "bucket": bucket,
+        "bucket_label": label,
+        "limit": ctx["limit"],
+        "spent": ctx["spent"],
+        "remaining_before": ctx["remaining_before"],
+        "remaining_after_if_posted": ctx["remaining_after_if_posted"],
+        "reason": reason,
+        "suggestion": suggestion,
+        "rule_version": decision.rule_version,
+        "month": month_from_occurred(occurred_at),
+    }
+
+
+async def parse_and_approve(
+    db: sqlite3.Connection,
+    *,
+    user_id: int,
+    text: str,
+    reference_now: str | None = None,
+    use_heuristic_only: bool = False,
+) -> dict[str, Any]:
+    parsed = await parse_expense(
+        db,
+        user_id=user_id,
+        text=text,
+        reference_now=reference_now,
+        use_heuristic_only=use_heuristic_only,
+    )
+    if parsed.get("route") != "expense":
+        return parsed
+    p = parsed["parse"]
+    if p.get("needs_clarification") or p.get("amount") is None or p.get("bucket") is None:
+        return parsed
+    approval = await approve_spend(
+        db,
+        user_id=user_id,
+        amount=float(p["amount"]),
+        bucket=str(p["bucket"]),
+        occurred_at=str(p["occurred_at"]),
+        merchant=p.get("merchant"),
+        note=p.get("note"),
+        skip_llm=use_heuristic_only,
+    )
+    parsed["approval"] = approval
+    return parsed
