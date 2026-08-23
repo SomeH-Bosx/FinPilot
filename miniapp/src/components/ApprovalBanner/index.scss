@@ -1,0 +1,50 @@
+.approval-banner {
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: 16px;
+  border: 2px solid #e5e7eb;
+  background: #fafafa;
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 28px;
+    font-weight: 600;
+    color: #111827;
+  }
+
+  .badge {
+    font-size: 24px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  .line {
+    display: block;
+    font-size: 24px;
+    color: #4b5563;
+    margin-bottom: 6px;
+  }
+
+  .reason {
+    display: block;
+    margin-top: 10px;
+    font-size: 26px;
+    color: #1f2937;
+    line-height: 1.5;
+  }
+
+  .suggestion {
+    display: block;
+    margin-top: 8px;
+    font-size: 24px;
+    color: #6b7280;
+    line-height: 1.4;
+  }
+}

@@ -1,0 +1,72 @@
+.spend-nl {
+  .textarea {
+    width: 100%;
+    min-height: 180px;
+    padding: 16px;
+    box-sizing: border-box;
+    background: #f9fafb;
+    border-radius: 12px;
+    font-size: 28px;
+    margin-bottom: 12px;
+  }
+
+  .hint {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .field {
+    background: #f9fafb;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    font-size: 28px;
+  }
+
+  .picker-row {
+    padding: 18px 0;
+    border-bottom: 1px solid #f3f4f6;
+    font-size: 28px;
+    color: #111827;
+  }
+
+  .amount-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+
+  .amount {
+    font-size: 48px;
+    font-weight: 700;
+    color: #111827;
+  }
+
+  .confidence {
+    font-size: 22px;
+    color: #9ca3af;
+  }
+
+  .meta {
+    display: block;
+    font-size: 24px;
+    color: #4b5563;
+    margin-top: 8px;
+  }
+
+  .override-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 12px;
+    background: #fff7ed;
+    border-radius: 12px;
+  }
+
+  .override-text {
+    font-size: 24px;
+    color: #9a3412;
+  }
+}

@@ -1,0 +1,62 @@
+import { useCallback, useState } from 'react'
+import { Text, View } from '@tarojs/components'
+import Taro, { useDidShow } from '@tarojs/taro'
+
+import BucketProgress from '@/components/BucketProgress'
+import { currentMonth, formatMoney } from '@/services/api'
+import { fetchBucketSnapshot } from '@/services/finpilot'
+import type { BucketSnapshot } from '@/types/api'
+
+import './index.scss'
+
+export default function BucketsPage() {
+  const [snapshot, setSnapshot] = useState<BucketSnapshot | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const data = await fetchBucketSnapshot(currentMonth())
+      setSnapshot(data)
+    } catch (err) {
+      Taro.showToast({
+        title: err instanceof Error ? err.message : '加载失败',
+        icon: 'none',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useDidShow(() => {
+    load()
+  })
+
+  if (loading && !snapshot) {
+    return (
+      <View className='page buckets'>
+        <Text className='muted'>加载中…</Text>
+      </View>
+    )
+  }
+
+  return (
+    <View className='page buckets'>
+      <View className='card summary'>
+        <Text className='section-title'>预算仓 · {snapshot?.month || currentMonth()}</Text>
+        <Text className='line'>本月收入合计 {formatMoney(snapshot?.income_total || 0)}</Text>
+        <Text className='line'>已分配 {formatMoney(snapshot?.allocated_total || 0)}</Text>
+        <Text className={`balance ${snapshot?.zero_based_balanced ? 'ok' : 'bad'}`}>
+          零基状态 {snapshot?.zero_based_balanced ? '已平衡 ✓' : '未平衡'}
+        </Text>
+        <Text className='hint muted'>收入分仓表单将在 Day4 完成</Text>
+      </View>
+
+      <View className='card'>
+        {snapshot?.buckets?.map((b) => (
+          <BucketProgress key={b.bucket} bucket={b} />
+        ))}
+      </View>
+    </View>
+  )
+}

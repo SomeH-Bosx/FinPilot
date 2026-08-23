@@ -1,0 +1,348 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Button,
+  Checkbox,
+  Input,
+  Picker,
+  Text,
+  Textarea,
+  View,
+} from '@tarojs/components'
+import Taro from '@tarojs/taro'
+
+import ApprovalBanner from '@/components/ApprovalBanner'
+import { APPROVAL_LABELS } from '@/config'
+import type {
+  AccountCode,
+  ApprovalResult,
+  ApprovalStatus,
+  BucketCode,
+  EnumItem,
+  ParseResult,
+} from '@/types/api'
+import {
+  approveSpend,
+  createTransaction,
+  fetchEnums,
+  parseAndApprove,
+} from '@/services/finpilot'
+
+import './index.scss'
+
+type Step = 'input' | 'confirm' | 'manual'
+
+export default function SpendNlPage() {
+  const [step, setStep] = useState<Step>('input')
+  const [text, setText] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [parse, setParse] = useState<ParseResult | null>(null)
+  const [approval, setApproval] = useState<ApprovalResult | null>(null)
+  const [override, setOverride] = useState(false)
+  const [buckets, setBuckets] = useState<EnumItem[]>([])
+  const [accounts, setAccounts] = useState<EnumItem[]>([])
+
+  const [manualAmount, setManualAmount] = useState('')
+  const [manualBucketIdx, setManualBucketIdx] = useState(0)
+  const [manualAccountIdx, setManualAccountIdx] = useState(0)
+
+  useEffect(() => {
+    fetchEnums()
+      .then((data) => {
+        setBuckets(data.buckets)
+        setAccounts(data.accounts)
+      })
+      .catch(() => {})
+  }, [])
+
+  const bucketCodes = useMemo(
+    () => buckets.map((b) => b.code as BucketCode),
+    [buckets],
+  )
+  const accountCodes = useMemo(
+    () => accounts.map((a) => a.code as AccountCode),
+    [accounts],
+  )
+
+  const selectedBucket = parse?.bucket || bucketCodes[manualBucketIdx] || 'daily_food'
+  const selectedAccount =
+    parse?.account || accountCodes[manualAccountIdx] || 'wechat'
+
+  const onParse = async () => {
+    if (!text.trim()) {
+      Taro.showToast({ title: '请输入消费描述', icon: 'none' })
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await parseAndApprove(text.trim())
+      if (res.route === 'income') {
+        Taro.showModal({
+          title: '检测到收入',
+          content: res.message || '请前往预算仓进行零基分仓',
+          showCancel: false,
+          success: () => Taro.switchTab({ url: '/pages/buckets/index' }),
+        })
+        return
+      }
+      if (!res.parse) {
+        throw new Error('解析失败')
+      }
+      if (res.parse.needs_clarification) {
+        Taro.showModal({
+          title: '需要补充信息',
+          content: res.parse.clarify_question || '请补充金额或预算仓',
+          showCancel: false,
+        })
+        setParse(res.parse)
+        setStep('manual')
+        setManualAmount(res.parse.amount ? String(res.parse.amount) : '')
+        return
+      }
+      setParse(res.parse)
+      setApproval(res.approval || null)
+      setOverride(false)
+      setStep('confirm')
+    } catch {
+      Taro.showToast({ title: '解析失败，请手工填写', icon: 'none' })
+      setStep('manual')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const refreshApproval = async (
+    amount: number,
+    bucket: BucketCode,
+    occurredAt: string,
+    merchant?: string | null,
+    note?: string | null,
+  ) => {
+    const res = await approveSpend({
+      amount,
+      bucket,
+      occurred_at: occurredAt,
+      merchant,
+      note,
+    })
+    setApproval(res as ApprovalResult)
+  }
+
+  const onManualSubmit = async () => {
+    const amount = Number(manualAmount)
+    if (!amount || amount <= 0) {
+      Taro.showToast({ title: '请输入有效金额', icon: 'none' })
+      return
+    }
+    const bucket = bucketCodes[manualBucketIdx] || 'daily_food'
+    const account = accountCodes[manualAccountIdx] || 'wechat'
+    const occurredAt = new Date().toISOString()
+    setParse({
+      amount,
+      currency: 'CNY',
+      bucket,
+      account,
+      merchant: null,
+      note: null,
+      occurred_at: occurredAt,
+      confidence: 1,
+      needs_clarification: false,
+      raw_text: text || '手工录入',
+    })
+    setLoading(true)
+    try {
+      await refreshApproval(amount, bucket, occurredAt)
+      setOverride(false)
+      setStep('confirm')
+    } catch (err) {
+      Taro.showToast({
+        title: err instanceof Error ? err.message : '审批失败',
+        icon: 'none',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const canSubmit = useMemo(() => {
+    if (!parse || !approval) return false
+    if (approval.status === 'reject' && !override) return false
+    return true
+  }, [parse, approval, override])
+
+  const onConfirm = async () => {
+    if (!parse || !approval) return
+    setLoading(true)
+    try {
+      await createTransaction({
+        amount: parse.amount,
+        currency: 'CNY',
+        bucket: selectedBucket,
+        account: selectedAccount,
+        merchant: parse.merchant,
+        note: parse.note,
+        occurred_at: parse.occurred_at,
+        raw_text: parse.raw_text,
+        confidence: parse.confidence,
+        source: step === 'manual' ? 'manual' : 'nl_ai',
+        approval_status: approval.status,
+        approval_reason: approval.reason,
+        remaining_before: approval.remaining_before,
+        override,
+      })
+      Taro.showToast({ title: '已记账', icon: 'success' })
+      setTimeout(() => {
+        Taro.switchTab({ url: '/pages/home/index' })
+      }, 500)
+    } catch (err) {
+      Taro.showToast({
+        title: err instanceof Error ? err.message : '提交失败',
+        icon: 'none',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const onBucketChange = async (idx: number) => {
+    if (!parse?.amount) return
+    const bucket = bucketCodes[idx]
+    setParse({ ...parse, bucket })
+    try {
+      await refreshApproval(
+        parse.amount,
+        bucket,
+        parse.occurred_at,
+        parse.merchant,
+        parse.note,
+      )
+    } catch {
+      /* keep previous approval */
+    }
+  }
+
+  const onAccountChange = (idx: number) => {
+    if (!parse) return
+    setParse({ ...parse, account: accountCodes[idx] })
+  }
+
+  if (step === 'input') {
+    return (
+      <View className='page spend-nl'>
+        <View className='card'>
+          <Text className='section-title'>说点什么，我来解析并审批额度</Text>
+          <Textarea
+            className='textarea'
+            value={text}
+            maxlength={500}
+            placeholder='昨天晚饭火锅 128，微信付的'
+            onInput={(e) => setText(e.detail.value)}
+          />
+          <Text className='hint muted'>试试：今天滴滴 23 / 买书 59</Text>
+          <Button className='primary-btn' loading={loading} onClick={onParse}>
+            解析并审批
+          </Button>
+        </View>
+      </View>
+    )
+  }
+
+  if (step === 'manual') {
+    return (
+      <View className='page spend-nl'>
+        <View className='card'>
+          <Text className='section-title'>手工录入</Text>
+          <Input
+            className='field'
+            type='digit'
+            placeholder='金额'
+            value={manualAmount}
+            onInput={(e) => setManualAmount(e.detail.value)}
+          />
+          <Picker
+            mode='selector'
+            range={buckets.map((b) => b.label)}
+            value={manualBucketIdx}
+            onChange={(e) => setManualBucketIdx(Number(e.detail.value))}
+          >
+            <View className='picker-row'>
+              预算仓：{buckets[manualBucketIdx]?.label || '日常吃喝'}
+            </View>
+          </Picker>
+          <Picker
+            mode='selector'
+            range={accounts.map((a) => a.label)}
+            value={manualAccountIdx}
+            onChange={(e) => setManualAccountIdx(Number(e.detail.value))}
+          >
+            <View className='picker-row'>
+              账户：{accounts[manualAccountIdx]?.label || '微信'}
+            </View>
+          </Picker>
+          <Button className='primary-btn' loading={loading} onClick={onManualSubmit}>
+            计算审批
+          </Button>
+          <Button className='ghost-btn' onClick={() => setStep('input')}>
+            返回
+          </Button>
+        </View>
+      </View>
+    )
+  }
+
+  return (
+    <View className='page spend-nl'>
+      <View className='card'>
+        <Text className='section-title'>确认消费</Text>
+        <View className='amount-row'>
+          <Text className='amount'>¥{parse?.amount?.toFixed(2)}</Text>
+          <Text className='confidence'>置信度 {(parse?.confidence || 0).toFixed(2)}</Text>
+        </View>
+
+        <Picker
+          mode='selector'
+          range={buckets.map((b) => b.label)}
+          value={Math.max(0, bucketCodes.indexOf(selectedBucket))}
+          onChange={(e) => onBucketChange(Number(e.detail.value))}
+        >
+          <View className='picker-row'>预算仓：{buckets.find((b) => b.code === selectedBucket)?.label}</View>
+        </Picker>
+        <Picker
+          mode='selector'
+          range={accounts.map((a) => a.label)}
+          value={Math.max(0, accountCodes.indexOf(selectedAccount))}
+          onChange={(e) => onAccountChange(Number(e.detail.value))}
+        >
+          <View className='picker-row'>账户：{accounts.find((a) => a.code === selectedAccount)?.label}</View>
+        </Picker>
+        {parse?.merchant ? <Text className='meta'>商户：{parse.merchant}</Text> : null}
+        {parse?.note ? <Text className='meta'>备注：{parse.note}</Text> : null}
+        <Text className='meta muted'>原文：{parse?.raw_text}</Text>
+
+        {approval ? <ApprovalBanner approval={approval} /> : null}
+
+        {approval?.status === 'reject' ? (
+          <View className='override-row'>
+            <Checkbox
+              checked={override}
+              onClick={() => setOverride(!override)}
+            />
+            <Text className='override-text'>仍要记录（将标记为超支入库）</Text>
+          </View>
+        ) : null}
+
+        <Button
+          className='primary-btn'
+          loading={loading}
+          disabled={!canSubmit}
+          onClick={onConfirm}
+        >
+          确认记录
+          {approval ? `（${APPROVAL_LABELS[approval.status as ApprovalStatus]}）` : ''}
+        </Button>
+        <Button className='ghost-btn' onClick={() => setStep('input')}>
+          取消
+        </Button>
+      </View>
+    </View>
+  )
+}

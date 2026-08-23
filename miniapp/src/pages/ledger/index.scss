@@ -1,0 +1,27 @@
+.ledger {
+  .head {
+    .section-title {
+      margin-bottom: 8px;
+    }
+  }
+
+  .group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .day {
+    font-size: 24px;
+    color: #6b7280;
+    font-weight: 500;
+  }
+
+  .day-total {
+    font-size: 24px;
+    color: #374151;
+  }
+}

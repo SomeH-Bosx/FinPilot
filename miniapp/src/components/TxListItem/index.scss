@@ -1,0 +1,72 @@
+.tx-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 0;
+  border-bottom: 1px solid #f0f0f0;
+
+  .left {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .tags {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    font-size: 20px;
+    padding: 4px 10px;
+    border-radius: 8px;
+  }
+
+  .bucket {
+    color: #2f54eb;
+    background: #eef2ff;
+  }
+
+  .account {
+    color: #059669;
+    background: #ecfdf5;
+  }
+
+  .merchant {
+    font-size: 28px;
+    color: #111827;
+  }
+
+  .right {
+    text-align: right;
+    margin-left: 16px;
+  }
+
+  .amount {
+    display: block;
+    font-size: 30px;
+    font-weight: 600;
+    color: #111827;
+  }
+
+  .approval {
+    display: block;
+    margin-top: 4px;
+    font-size: 20px;
+    text-transform: uppercase;
+    color: #9ca3af;
+
+    &.warn {
+      color: #d97706;
+    }
+
+    &.reject {
+      color: #dc2626;
+    }
+
+    &.approve {
+      color: #16a34a;
+    }
+  }
+}

@@ -1,0 +1,30 @@
+.buckets {
+  .summary {
+    .line {
+      display: block;
+      font-size: 26px;
+      color: #4b5563;
+      margin-bottom: 8px;
+    }
+
+    .balance {
+      display: block;
+      margin-top: 12px;
+      font-size: 28px;
+      font-weight: 600;
+
+      &.ok {
+        color: #16a34a;
+      }
+
+      &.bad {
+        color: #dc2626;
+      }
+    }
+
+    .hint {
+      display: block;
+      margin-top: 16px;
+    }
+  }
+}

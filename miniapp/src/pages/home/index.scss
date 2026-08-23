@@ -1,0 +1,64 @@
+.home {
+  .hero {
+    .title {
+      display: block;
+      font-size: 40px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      display: block;
+      font-size: 26px;
+      color: #6b7280;
+      margin-bottom: 12px;
+    }
+
+    .zero-based {
+      display: block;
+      font-size: 24px;
+
+      &.ok {
+        color: #16a34a;
+      }
+
+      &.warn {
+        color: #d97706;
+      }
+    }
+  }
+
+  .cta {
+    text-align: center;
+
+    .cta-title {
+      display: block;
+      font-size: 32px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .cta-hint {
+      display: block;
+      font-size: 26px;
+      color: #9ca3af;
+      margin-bottom: 8px;
+    }
+  }
+
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+
+    .section-title {
+      margin-bottom: 0;
+    }
+
+    .link {
+      font-size: 24px;
+      color: #2f54eb;
+    }
+  }
+}

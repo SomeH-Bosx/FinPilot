@@ -1,0 +1,14 @@
+{
+  "miniprogramRoot": "miniapp/dist/",
+  "projectname": "FinPilot",
+  "description": "Open miniapp/ in WeChat DevTools; this root config is a fallback only.",
+  "appid": "wxdcdf47044d50271a",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true
+  },
+  "compileType": "miniprogram"
+}

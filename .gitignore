@@ -1,1 +1,7 @@
 docs/see_me.md
+
+.env
+
+backend/.venv
+miniapp/node_modules/
+miniapp/dist/

@@ -11,7 +11,8 @@
 | M0 设计 | 完成 | 零基预算 PRD / 流程 / 原型 / ER / API / Schema / 五日计划 |
 | Day1 地基 | 完成 | FastAPI + SQLite + LLM Adapter + health/enums |
 | Day2 核心 | 完成 | 零基收入、解析+规则审批、流水 CRUD、单测 |
-| Day3–5 | 未开始 | 小程序 → 分析 → 演示 |
+| Day3 小程序 | 完成 | Taro TabBar + 首页/流水 + NL 确认卡闭环 |
+| Day4–5 | 未开始 | 分仓表单 + 月度分析 → 演示就绪 |
 
 ---
 
@@ -39,27 +40,14 @@
 - SQLite 按 ER 建全表；种子写入五仓、四账户、`demo-user`。
 - 实现 `LLMProvider` + Ollama / DashScope / DeepSeek + factory（`LLM_PROVIDER` 切换）。
 - 接通 `GET /v1/health`、`/v1/health/llm`、`/v1/meta/enums`；本地 uvicorn 验证通过。
-- 本机 Ollama 健康检查曾成功返回 `reachable: true`。
 
 **遇到的问题**
 
 | 问题 | 处理 |
 |------|------|
-| Windows PowerShell 不支持 `&&` 串命令 | 改用 `;` 分步执行 |
-| 控制台打印中文乱码（PowerShell / cmd） | 数据实为 UTF-8；用写文件/`repr` 核对，不以终端显示为准 |
-| `pip install` 较慢，易被后台拉长 | 等 venv 装完再起服务，避免半装状态跑 uvicorn |
-| 仓库尚无 commit 时写 message | 按「首次提交设计文档」草拟；实现与文档可分开提交 |
-| Day1 范围容易膨胀 | 严格停在 health/enums/Adapter/建表，收入与审批留给 Day2 |
-
-**验收时可现场复查**
-
-```text
-cd backend
-.\.venv\Scripts\python -m uvicorn app.main:app --port 8000
-# GET /v1/health
-# GET /v1/health/llm
-# GET /v1/meta/enums
-```
+| Windows PowerShell 不支持 `&&` | 改用 `;` 分步执行 |
+| 控制台中文乱码 | 数据 UTF-8 正常；不以终端显示为准 |
+| Day1 范围膨胀 | 严格停在 health/enums/Adapter/建表 |
 
 ---
 
@@ -67,38 +55,60 @@ cd backend
 
 **做了什么**
 
-- 收入 CRUD + **分单位零基平衡校验**（差 1 分 → `ZERO_BASED_UNBALANCED`）；`GET /v1/buckets/snapshot`。
-- 规则引擎定 `approve/warn/reject`（储蓄仓至少 warn）；LLM 只生成审批文案，失败回落模板。
-- `parse-expense` / `approve-spend` / `parse-and-approve`；LLM 失败时 **heuristic 回退**（保证可测、可演示）。
-- 支出流水 CRUD；服务端重算审批；`reject` 且无 override → `SPEND_REJECTED`；`llm_calls` 落库。
-- 附带 `GET /v1/dashboard/summary`（给 Day3 用）。
-- 单测：审批规则、黄金句 heuristic、零基/闭环 API、`llm_calls`（`pytest` **11 passed**）。
+- 收入 CRUD + 分单位零基平衡校验；`GET /v1/buckets/snapshot`。
+- 规则引擎定审批 status；LLM 写文案；heuristic 回退。
+- `parse-expense` / `approve-spend` / `parse-and-approve`；transactions CRUD；`llm_calls` 落库。
+- `pytest` 11 passed。
 
 **遇到的问题**
 
 | 问题 | 处理 |
 |------|------|
-| 黄金集若绑死真实 Ollama 会脆 | 单测走 heuristic；线上仍优先 LLM，失败再回退 |
-| Windows 缺 `tzdata` 时 `ZoneInfo` 不稳 | requirements 增加 `tzdata` |
-| 客户端可能篡改 `approval_status` | 入库时服务端按规则重算 status |
-| 测试库与开发库串路径 | conftest 用临时 `DATABASE_PATH` + 清 settings 缓存 |
+| 黄金集绑 Ollama 会脆 | 单测走 heuristic |
+| Windows 缺 tzdata | requirements 增加 `tzdata` |
+| 客户端篡改 approval_status | 入库服务端重算 |
+
+---
+
+## Day3 · Taro 小程序（`miniapp/`）
+
+**做了什么**
+
+- 初始化 Taro 3.6 + React；TabBar：**首页 / 预算仓 / 流水 / 分析**。
+- `services/api.ts` 封装请求，统一 `X-User-Id: 1`；`TARO_APP_API_BASE` 指向 `http://127.0.0.1:8000`。
+- **首页**：拉 `/v1/dashboard/summary`，展示各仓剩余、最近 3 笔、一键进入记账。
+- **`pages/spend/nl`**：`parse-and-approve` → 确认卡（仓/账户 Picker + `ApprovalBanner`）→ `POST /transactions`；reject 支持 override 勾选。
+- **流水页**：按日分组列表，`TxListItem` 双标签（仓·账户）；长按删除。
+- **预算仓页**：展示当月 snapshot（分仓表单留 Day4）；**分析页**占位。
+- 组件：`BucketProgress`、`ApprovalBanner`、`TxListItem`。
+- `npm run build:weapp` 编译通过。
+
+**遇到的问题**
+
+| 问题 | 处理 |
+|------|------|
+| tabBar 必须有图标 | `scripts/gen_tab_icons.py` 生成占位 PNG |
+| 微信域名校验 | `project.config.json` 设 `urlCheck: false`（开发） |
+| 解析失败 / 需澄清 | 降级手工表单 + `approve-spend?skip_llm=true` |
+| 首次无收入数据 | 首页提示去预算仓；需先 POST incomes 或等 Day5 seed |
 
 **验收复查**
 
 ```text
-cd backend
-.\.venv\Scripts\python -m pytest -q
-# POST /v1/incomes（平衡/不平衡）
-# POST /v1/ai/parse-and-approve
-# POST /v1/transactions → GET /v1/buckets/snapshot
+# 终端1
+cd backend && .\.venv\Scripts\python -m uvicorn app.main:app --port 8000
+
+# 终端2
+cd miniapp && npm run dev:weapp
+# 微信开发者工具打开 miniapp/dist，勾选不校验合法域名
+# 演示：首页 → 记一笔 → 确认 → 流水可见
 ```
 
 ---
 
-## 后续提醒（未做，勿当成已完成）
+## 后续提醒（未做）
 
-- Day3：Taro 小程序确认卡闭环  
-- Day4：分仓页 + 月度分析  
-- Day5：seed/reset、README、录屏、简历量化指标  
+- Day4：收入分仓表单、月度分析 API + UI  
+- Day5：seed/reset、根 README、录屏、简历量化  
 
-**不可破底线（设计已写死）**：零基平衡校验、仓/账户分离、审批 status 由规则决定、金额用分整数存储。
+**不可破底线**：零基平衡校验、仓/账户分离、审批 status 由规则决定、金额用分整数存储。

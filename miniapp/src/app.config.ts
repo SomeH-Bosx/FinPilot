@@ -1,0 +1,48 @@
+export default defineAppConfig({
+  pages: [
+    'pages/home/index',
+    'pages/buckets/index',
+    'pages/ledger/index',
+    'pages/analysis/index',
+    'pages/spend/nl/index',
+  ],
+  window: {
+    backgroundTextStyle: 'light',
+    navigationBarBackgroundColor: '#ffffff',
+    navigationBarTitleText: 'FinPilot',
+    navigationBarTextStyle: 'black',
+    backgroundColor: '#f5f7fb',
+  },
+  tabBar: {
+    color: '#9ca3af',
+    selectedColor: '#2f54eb',
+    backgroundColor: '#ffffff',
+    borderStyle: 'black',
+    list: [
+      {
+        pagePath: 'pages/home/index',
+        text: '首页',
+        iconPath: 'assets/tab/home.png',
+        selectedIconPath: 'assets/tab/home-active.png',
+      },
+      {
+        pagePath: 'pages/buckets/index',
+        text: '预算仓',
+        iconPath: 'assets/tab/buckets.png',
+        selectedIconPath: 'assets/tab/buckets-active.png',
+      },
+      {
+        pagePath: 'pages/ledger/index',
+        text: '流水',
+        iconPath: 'assets/tab/ledger.png',
+        selectedIconPath: 'assets/tab/ledger-active.png',
+      },
+      {
+        pagePath: 'pages/analysis/index',
+        text: '分析',
+        iconPath: 'assets/tab/analysis.png',
+        selectedIconPath: 'assets/tab/analysis-active.png',
+      },
+    ],
+  },
+})
