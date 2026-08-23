@@ -73,3 +73,66 @@ BUCKET_HINT = (
     "电影/游戏/聚餐娱乐→entertainment；"
     "网购衣物/数码→shopping；课程/书→education；存款/余额宝→savings。"
 )
+
+MONTHLY_BUDGET_ANALYSIS_SCHEMA: dict = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "MonthlyBudgetAnalysis",
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["summary", "bucket_tags", "actions"],
+    "properties": {
+        "summary": {"type": "string", "minLength": 40, "maxLength": 300},
+        "bucket_tags": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["bucket", "tag"],
+                "properties": {
+                    "bucket": {
+                        "type": "string",
+                        "enum": [
+                            "daily_food",
+                            "entertainment",
+                            "shopping",
+                            "education",
+                            "savings",
+                        ],
+                    },
+                    "tag": {"type": "string", "maxLength": 16},
+                },
+            },
+        },
+        "actions": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["title", "body", "priority", "bucket", "action_type"],
+                "properties": {
+                    "title": {"type": "string", "maxLength": 40},
+                    "body": {"type": "string", "minLength": 20, "maxLength": 160},
+                    "priority": {"type": "integer", "minimum": 1, "maximum": 3},
+                    "bucket": {
+                        "type": "string",
+                        "enum": [
+                            "daily_food",
+                            "entertainment",
+                            "shopping",
+                            "education",
+                            "savings",
+                        ],
+                    },
+                    "action_type": {
+                        "type": "string",
+                        "enum": ["reallocate", "cut", "cap", "protect_savings", "track"],
+                    },
+                },
+            },
+        },
+    },
+}

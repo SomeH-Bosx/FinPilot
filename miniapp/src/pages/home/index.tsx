@@ -13,13 +13,16 @@ import './index.scss'
 export default function HomePage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
+    setLoadError(false)
     try {
       const data = await fetchDashboardSummary(currentMonth())
       setSummary(data)
     } catch (err) {
+      setLoadError(true)
       Taro.showToast({
         title: err instanceof Error ? err.message : '加载失败',
         icon: 'none',
@@ -41,14 +44,24 @@ export default function HomePage() {
     Taro.switchTab({ url: '/pages/ledger/index' })
   }
 
-  const goBuckets = () => {
-    Taro.switchTab({ url: '/pages/buckets/index' })
-  }
-
   if (loading && !summary) {
     return (
       <View className='page home'>
         <Text className='muted'>加载中…</Text>
+      </View>
+    )
+  }
+
+  if (!summary && loadError) {
+    return (
+      <View className='page home'>
+        <View className='card'>
+          <Text className='section-title'>FinPilot</Text>
+          <Text className='muted empty-hint'>首页加载失败，请确认后端已启动。</Text>
+          <Button className='primary-btn' onClick={load}>
+            重试
+          </Button>
+        </View>
       </View>
     )
   }
@@ -69,8 +82,8 @@ export default function HomePage() {
             {summary?.zero_based_balanced ? '已平衡' : '未平衡'}
           </Text>
         ) : (
-          <Text className='zero-based warn' onClick={goBuckets}>
-            尚未登记本月收入，请先去预算仓分仓
+          <Text className='zero-based warn' onClick={() => Taro.navigateTo({ url: '/pages/income/allocate/index' })}>
+            尚未登记本月收入，请先零基分仓
           </Text>
         )}
       </View>
@@ -86,7 +99,7 @@ export default function HomePage() {
         )}
       </View>
 
-      <View className='card cta' onClick={goSpend}>
+      <View className='card cta'>
         <Text className='cta-title'>用一句话记一笔消费</Text>
         <Text className='cta-hint'>「午饭沙县 18」</Text>
         <Button className='primary-btn' onClick={goSpend}>

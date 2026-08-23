@@ -110,3 +110,70 @@ export interface TransactionListResponse {
   next_cursor: number | null
   summary: { expense_total: number }
 }
+
+export interface IncomeAllocation {
+  bucket: BucketCode
+  amount: number
+}
+
+export interface IncomeCreatePayload {
+  amount: number
+  currency: 'CNY'
+  account?: AccountCode | null
+  occurred_at: string
+  note?: string | null
+  allocations: IncomeAllocation[]
+}
+
+export interface ApprovalCounts {
+  approve: number
+  warn: number
+  reject: number
+  override: number
+}
+
+export interface MonthlyStatsBucket {
+  bucket: BucketCode
+  label: string
+  limit: number
+  spent: number
+  ratio: number
+  status: string
+}
+
+export interface MonthlyStats {
+  income_total: number
+  allocated_total: number
+  zero_based_balanced: boolean
+  expense_total: number
+  buckets: MonthlyStatsBucket[]
+  approval_counts: ApprovalCounts
+  top_expenses: Array<{ bucket: string; merchant: string; amount: number }>
+}
+
+export interface MonthlyAnalysisAction {
+  title: string
+  body: string
+  priority: number
+  bucket: BucketCode
+  action_type: string
+}
+
+export interface MonthlyAnalysis {
+  summary: string
+  bucket_tags: Array<{ bucket: BucketCode; tag: string }>
+  actions: MonthlyAnalysisAction[]
+}
+
+export interface MonthlyAnalysisResponse {
+  month: string
+  stats: MonthlyStats
+  analysis: MonthlyAnalysis | null
+  empty_state?: string
+  meta: {
+    from_cache: boolean
+    provider: string | null
+    model: string | null
+    generated_at: string | null
+  }
+}

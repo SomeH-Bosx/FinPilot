@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Text, View } from '@tarojs/components'
+import { Button, Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 
 import BucketProgress from '@/components/BucketProgress'
@@ -32,6 +32,10 @@ export default function BucketsPage() {
     load()
   })
 
+  const goAllocate = () => {
+    Taro.navigateTo({ url: '/pages/income/allocate/index' })
+  }
+
   if (loading && !snapshot) {
     return (
       <View className='page buckets'>
@@ -49,7 +53,9 @@ export default function BucketsPage() {
         <Text className={`balance ${snapshot?.zero_based_balanced ? 'ok' : 'bad'}`}>
           零基状态 {snapshot?.zero_based_balanced ? '已平衡 ✓' : '未平衡'}
         </Text>
-        <Text className='hint muted'>收入分仓表单将在 Day4 完成</Text>
+        <Button className='primary-btn' onClick={goAllocate}>
+          + 登记收入并分仓
+        </Button>
       </View>
 
       <View className='card'>

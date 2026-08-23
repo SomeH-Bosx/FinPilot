@@ -102,5 +102,28 @@ class SpendApprovalModel(BaseModel):
     suggestion: str | None = Field(default=None, max_length=120)
 
 
+class AnalysisRefreshRequest(BaseModel):
+    month: str = Field(pattern=r"^\d{4}-\d{2}$")
+
+
+class MonthlyAnalysisAction(BaseModel):
+    title: str = Field(max_length=40)
+    body: str = Field(min_length=20, max_length=160)
+    priority: int = Field(ge=1, le=3)
+    bucket: BucketCode
+    action_type: Literal["reallocate", "cut", "cap", "protect_savings", "track"]
+
+
+class MonthlyBucketTag(BaseModel):
+    bucket: BucketCode
+    tag: str = Field(max_length=16)
+
+
+class MonthlyBudgetAnalysisModel(BaseModel):
+    summary: str = Field(min_length=40, max_length=300)
+    bucket_tags: list[MonthlyBucketTag] = Field(min_length=1, max_length=5)
+    actions: list[MonthlyAnalysisAction] = Field(min_length=3, max_length=3)
+
+
 def ok(data: Any) -> dict[str, Any]:
     return {"ok": True, "data": data, "error": None}

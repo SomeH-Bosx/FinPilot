@@ -80,7 +80,7 @@ export default function SpendNlPage() {
           title: '检测到收入',
           content: res.message || '请前往预算仓进行零基分仓',
           showCancel: false,
-          success: () => Taro.switchTab({ url: '/pages/buckets/index' }),
+          success: () => Taro.navigateTo({ url: '/pages/income/allocate/index' }),
         })
         return
       }

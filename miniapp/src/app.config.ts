@@ -5,6 +5,7 @@ export default defineAppConfig({
     'pages/ledger/index',
     'pages/analysis/index',
     'pages/spend/nl/index',
+    'pages/income/allocate/index',
   ],
   window: {
     backgroundTextStyle: 'light',

@@ -1,0 +1,63 @@
+.allocate {
+  .label {
+    display: block;
+    font-size: 24px;
+    color: #6b7280;
+    margin-bottom: 8px;
+  }
+
+  .field {
+    background: #f9fafb;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    font-size: 28px;
+  }
+
+  .picker-row {
+    padding: 16px 0;
+    border-bottom: 1px solid #f3f4f6;
+    font-size: 28px;
+    margin-bottom: 16px;
+  }
+
+  .alloc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .alloc-label {
+    font-size: 28px;
+    color: #111827;
+    flex: 1;
+  }
+
+  .alloc-input {
+    width: 200px;
+    text-align: right;
+    background: #f9fafb;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 28px;
+  }
+
+  .delta {
+    margin-top: 16px;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 26px;
+    text-align: center;
+
+    &.ok {
+      background: #ecfdf5;
+      color: #16a34a;
+    }
+
+    &.bad {
+      background: #fef2f2;
+      color: #dc2626;
+    }
+  }
+}

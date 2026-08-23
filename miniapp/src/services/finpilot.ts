@@ -3,6 +3,8 @@ import type {
   BucketSnapshot,
   DashboardSummary,
   EnumItem,
+  IncomeCreatePayload,
+  MonthlyAnalysisResponse,
   ParseAndApproveResponse,
   Transaction,
   TransactionListResponse,
@@ -68,4 +70,24 @@ export function createTransaction(payload: Record<string, unknown>) {
 
 export function deleteTransaction(id: number) {
   return request(`/v1/transactions/${id}`, { method: 'DELETE' })
+}
+
+export function createIncome(payload: IncomeCreatePayload) {
+  return request<{ income: unknown; bucket_snapshot: BucketSnapshot }>(
+    '/v1/incomes',
+    { method: 'POST', data: payload },
+  )
+}
+
+export function fetchMonthlyAnalysis(month: string, refresh = false) {
+  const params = new URLSearchParams({ month })
+  if (refresh) params.set('refresh', 'true')
+  return request<MonthlyAnalysisResponse>(`/v1/analysis/monthly?${params}`)
+}
+
+export function refreshMonthlyAnalysis(month: string) {
+  return request<MonthlyAnalysisResponse>('/v1/analysis/refresh', {
+    method: 'POST',
+    data: { month },
+  })
 }

@@ -12,7 +12,8 @@
 | Day1 地基 | 完成 | FastAPI + SQLite + LLM Adapter + health/enums |
 | Day2 核心 | 完成 | 零基收入、解析+规则审批、流水 CRUD、单测 |
 | Day3 小程序 | 完成 | Taro TabBar + 首页/流水 + NL 确认卡闭环 |
-| Day4–5 | 未开始 | 分仓表单 + 月度分析 → 演示就绪 |
+| Day4 分仓+分析 | 完成 | 零基分仓 UI、月度分析 API + 分析页三结论 |
+| Day5 演示 | 未开始 | seed/reset、README、录屏、简历 |
 
 ---
 
@@ -106,9 +107,42 @@ cd miniapp && npm run dev:weapp
 
 ---
 
+## Day4 · 零基分仓 + 月度分析
+
+**做了什么**
+
+- **后端**：`aggregation.py` 聚合当月仓健康、审批统计、支出结构；`analysis.py` 读 `analysis_cache`，LLM 写三结论，失败回退模板文案。
+- API：`GET /v1/analysis/monthly`（`refresh` / `skip_llm`）、`POST /v1/analysis/refresh`；收入/流水变更时失效缓存。
+- Schema：`MONTHLY_BUDGET_ANALYSIS_SCHEMA`；`pytest` 14 passed（含空态、模板分析）。
+- **小程序**：`pages/income/allocate` 零基分仓表单（差额≠0 禁用保存，`POST /v1/incomes`）。
+- **预算仓 Tab**：展示 snapshot +「登记收入并分仓」入口。
+- **分析 Tab**：仓进度、审批统计、LLM 三结论卡片；无收入空态；刷新按钮。
+- 首页无收入时引导跳转分仓页；`npm run build:weapp` 通过。
+
+**遇到的问题**
+
+| 问题 | 处理 |
+|------|------|
+| 分析数字不能交给 LLM | 聚合全在 `aggregation`；LLM 只填 narrative 字段 |
+| 无收入月份分析无意义 | `empty_state: no_income` + 前端引导分仓 |
+| LLM 慢或不可用 | `skip_llm` + 模板三结论回退 |
+
+**验收复查**
+
+```text
+# 终端1
+cd backend && .\.venv\Scripts\python -m uvicorn app.main:app --port 8000
+
+# 终端2
+cd miniapp && npm run dev:weapp
+# 微信开发者工具打开 miniapp/，勾选不校验合法域名
+# 演示：预算仓 → 登记收入并分仓 → 记一笔 → 分析 Tab 刷新看三结论
+```
+
+---
+
 ## 后续提醒（未做）
 
-- Day4：收入分仓表单、月度分析 API + UI  
 - Day5：seed/reset、根 README、录屏、简历量化  
 
 **不可破底线**：零基平衡校验、仓/账户分离、审批 status 由规则决定、金额用分整数存储。
