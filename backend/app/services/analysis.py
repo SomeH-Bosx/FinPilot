@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 
 from pydantic import ValidationError
 
+from app.core.config import get_settings
 from app.llm.factory import get_provider
 from app.llm.prompts.schemas import MONTHLY_BUDGET_ANALYSIS_SCHEMA, SYSTEM_PROMPT
 from app.schemas.common import MonthlyBudgetAnalysisModel
@@ -15,6 +17,9 @@ from app.services.aggregation import (
     template_monthly_analysis,
 )
 from app.services.ai import _llm_structured
+
+# WeChat request budget ~60s; local Ollama structured analysis often exceeds it.
+_OLLAMA_ANALYSIS_TIMEOUT_S = 40.0
 
 
 async def get_monthly_analysis(
@@ -56,9 +61,13 @@ async def get_monthly_analysis(
     provider = get_provider()
     provider_name = provider.name
     model_name = provider.model
+    # Local Ollama is too slow for WeChat; serve template narrative by default.
+    effective_skip = skip_llm or get_settings().llm_provider == "ollama"
 
-    if skip_llm:
+    if effective_skip:
         analysis = template_monthly_analysis(stats)
+        provider_name = "template"
+        model_name = "rule"
     else:
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -72,16 +81,20 @@ async def get_monthly_analysis(
             },
         ]
         try:
-            raw = await _llm_structured(
-                db,
-                user_id=user_id,
-                purpose="monthly_analysis",
-                messages=messages,
-                schema=MONTHLY_BUDGET_ANALYSIS_SCHEMA,
-                temperature=0.4,
+            raw = await asyncio.wait_for(
+                _llm_structured(
+                    db,
+                    user_id=user_id,
+                    purpose="monthly_analysis",
+                    messages=messages,
+                    schema=MONTHLY_BUDGET_ANALYSIS_SCHEMA,
+                    temperature=0.4,
+                    attempts=1,
+                ),
+                timeout=_OLLAMA_ANALYSIS_TIMEOUT_S,
             )
             analysis = MonthlyBudgetAnalysisModel.model_validate(raw).model_dump()
-        except (ValidationError, Exception):  # noqa: BLE001
+        except (ValidationError, TimeoutError, Exception):  # noqa: BLE001
             analysis = template_monthly_analysis(stats)
             provider_name = "template"
             model_name = "rule"

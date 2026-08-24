@@ -1,7 +1,23 @@
+# Personal / local notes
 docs/see_me.md
 
+# Environment & secrets
 .env
+backend/.env
 
-backend/.venv
+# Python (backend)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/.venv/
+backend/data/
+*.db
+
+# Node / Taro (miniapp)
 miniapp/node_modules/
 miniapp/dist/
+miniapp/.swc/
+*.log
+
+# OS
+.DS_Store

@@ -101,8 +101,10 @@ export function createIncome(payload: IncomeCreatePayload) {
 export function fetchMonthlyAnalysis(month: string, refresh = false) {
   const params = new URLSearchParams({ month })
   if (refresh) params.set('refresh', 'true')
+  // Prefer template/cache path so WeChat does not hang on local Ollama
+  params.set('skip_llm', 'true')
   return request<MonthlyAnalysisResponse>(`/v1/analysis/monthly?${params}`, {
-    timeout: refresh ? 120000 : 30000,
+    timeout: 15000,
   })
 }
 
@@ -110,6 +112,6 @@ export function refreshMonthlyAnalysis(month: string) {
   return request<MonthlyAnalysisResponse>('/v1/analysis/refresh', {
     method: 'POST',
     data: { month },
-    timeout: 120000,
+    timeout: 20000,
   })
 }

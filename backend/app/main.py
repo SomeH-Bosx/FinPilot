@@ -17,8 +17,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="FinPilot API",
-    description="AI Zero-Based Budget Copilot — Day4 analysis APIs",
-    version="0.3.0",
+    description="AI Zero-Based Budget Copilot — Day5 demo-ready",
+    version="0.4.0",
     lifespan=lifespan,
 )
 

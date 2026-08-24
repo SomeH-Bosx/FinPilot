@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Button, Text, View } from '@tarojs/components'
+import { Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 
 import BucketProgress from '@/components/BucketProgress'
@@ -59,11 +59,11 @@ export default function AnalysisPage() {
         <View className='card'>
           <Text className='section-title'>月度预算分析</Text>
           <Text className='muted empty-hint'>
-            分析接口加载失败。请确认后端已重启（含 Day4 分析路由）后重试。
+            分析加载失败。请确认后端已启动（http://127.0.0.1:8000），并勾选不校验合法域名后重试。
           </Text>
-          <Button className='primary-btn' onClick={() => load(false)}>
+          <View className='primary-btn' onClick={() => load(false)}>
             重试
-          </Button>
+          </View>
         </View>
       </View>
     )
@@ -77,9 +77,9 @@ export default function AnalysisPage() {
           <Text className='muted empty-hint'>
             本月尚未登记收入。零基预算需要先分仓，才能做有意义的分析。
           </Text>
-          <Button className='primary-btn' onClick={goAllocate}>
+          <View className='primary-btn' onClick={goAllocate}>
             去登记收入并分仓
-          </Button>
+          </View>
         </View>
       </View>
     )
@@ -157,16 +157,23 @@ export default function AnalysisPage() {
         </>
       ) : null}
 
-      <Button
+      <View
         className='ghost-btn'
-        loading={refreshing}
-        onClick={() => load(true)}
+        onClick={() => {
+          if (!refreshing) load(true)
+        }}
       >
-        刷新分析
-      </Button>
+        {refreshing ? '刷新中…' : '刷新分析'}
+      </View>
       {data.meta?.from_cache ? (
         <Text className='meta muted'>来自缓存 · {data.meta.generated_at}</Text>
-      ) : null}
+      ) : (
+        <Text className='meta muted'>
+          {data.meta?.provider === 'template'
+            ? '规则模板文案（本地 Ollama 默认）'
+            : `模型 · ${data.meta?.provider}/${data.meta?.model}`}
+        </Text>
+      )}
     </View>
   )
 }

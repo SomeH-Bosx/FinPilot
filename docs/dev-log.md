@@ -13,7 +13,7 @@
 | Day2 核心 | 完成 | 零基收入、解析+规则审批、流水 CRUD、单测 |
 | Day3 小程序 | 完成 | Taro TabBar + 首页/流水 + NL 确认卡闭环 |
 | Day4 分仓+分析 | 完成 | 零基分仓 UI、月度分析 API + 分析页三结论 |
-| Day5 演示 | 未开始 | seed/reset、README、录屏、简历 |
+| Day5 演示 | 完成 | seed/reset、根 README、90s 脚本、简历量化 |
 
 ---
 
@@ -141,8 +141,35 @@ cd miniapp && npm run dev:weapp
 
 ---
 
-## 后续提醒（未做）
+## Day5 · 演示就绪
 
-- Day5：seed/reset、根 README、录屏、简历量化  
+**做了什么**
+
+- API：`POST /v1/demo/seed`、`POST /v1/demo/reset`（`ENABLE_DEMO_APIS` 门禁）；seed 含当月零基分仓 + approve/warn/override 样例流水，并预热分析缓存。
+- 根目录 `README.md`：公理、克隆即跑、Provider 切换、Limitations。
+- `docs/demo-90s.md` 口播稿；`docs/08-resume-highlights.md` 填实量化；`backend/Dockerfile` 可选。
+- 联调加固（跨 Day）：Ollama 超时/规则兜底、分析页模板秒开、流水筛选编辑、黄金集 30。
+
+**遇到的问题**
+
+| 问题 | 处理 |
+|------|------|
+| 微信 request ≈60s 上限 | 本地解析/分析默认规则或模板；云端再走 LLM |
+| 分析页缓存失效后卡死 | Ollama 下强制模板文案；前端 `skip_llm` |
+
+**验收复查**
+
+```text
+curl.exe -X POST http://127.0.0.1:8000/v1/demo/seed -H "X-User-Id: 1"
+# 小程序：首页仓剩余 → 记一笔 → 流水双标签 → 分析三结论
+# 按 docs/demo-90s.md 录屏（需自行完成录屏文件）
+```
+
+---
+
+## 后续提醒（可选）
+
+- 自行录制 2–3 分钟演示视频并挂到作品集  
+- 微信正式登录、收入多笔编辑、账户真实余额  
 
 **不可破底线**：零基平衡校验、仓/账户分离、审批 status 由规则决定、金额用分整数存储。
