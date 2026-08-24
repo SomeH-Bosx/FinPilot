@@ -10,6 +10,21 @@ import type { DashboardSummary, Transaction } from '@/types/api'
 
 import './index.scss'
 
+function remainingBudget(buckets: DashboardSummary['buckets']) {
+  return buckets.reduce((sum, bucket) => sum + bucket.remaining, 0)
+}
+
+function bucketStatusCounts(buckets: DashboardSummary['buckets']) {
+  return buckets.reduce(
+    (acc, bucket) => {
+      if (bucket.status === 'over') acc.over += 1
+      else if (bucket.status === 'warn') acc.warn += 1
+      return acc
+    },
+    { over: 0, warn: 0 },
+  )
+}
+
 export default function HomePage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [loading, setLoading] = useState(true)
@@ -74,8 +89,8 @@ export default function HomePage() {
     return (
       <View className='page home'>
         <View className='card'>
-          <Text className='section-title'>FinPilot</Text>
-          <Text className='muted empty-hint'>首页加载失败，请确认后端已启动。</Text>
+          <Text className='section-title'>首页加载失败</Text>
+          <Text className='muted empty-hint'>请确认后端已启动。</Text>
           <View className='primary-btn' onClick={load}>
             重试
           </View>
@@ -86,25 +101,45 @@ export default function HomePage() {
 
   const month = summary?.month || currentMonth()
   const hasIncome = (summary?.income_total || 0) > 0
+  const buckets = summary?.buckets || []
+  const remaining = remainingBudget(buckets)
+  const { over: overCount, warn: warnCount } = bucketStatusCounts(buckets)
+  const expenseRate =
+    hasIncome && summary
+      ? Math.round((summary.expense_total / summary.income_total) * 100)
+      : null
 
   return (
     <View className='page home'>
       <View className='hero card'>
-        <Text className='title'>FinPilot</Text>
-        <Text className='subtitle'>
-          {month} · 本月支出 {formatMoney(summary?.expense_total || 0)}
-        </Text>
-        {hasIncome ? (
-          <Text className='zero-based ok'>
-            已分仓 {formatMoney(summary?.income_total || 0)} ·{' '}
-            {summary?.zero_based_balanced ? '已平衡' : '未平衡'}
-          </Text>
+        <Text className='hero-label'>{month} · 本月支出</Text>
+        <Text className='hero-amount'>{formatMoney(summary?.expense_total || 0)}</Text>
+        <View className='stats-row'>
+          <View className='stat'>
+            <Text className='stat-label'>本月收入</Text>
+            <Text className='stat-value'>{formatMoney(summary?.income_total || 0)}</Text>
+          </View>
+          <View className='stat'>
+            <Text className='stat-label'>预算剩余</Text>
+            <Text className={`stat-value ${remaining < 0 ? 'danger' : ''}`}>
+              {formatMoney(remaining)}
+            </Text>
+          </View>
+          <View className='stat'>
+            <Text className='stat-label'>超支仓</Text>
+            <Text className={`stat-value ${overCount > 0 ? 'danger' : ''}`}>
+              {overCount} 个
+            </Text>
+          </View>
+        </View>
+        {expenseRate != null ? (
+          <Text className='hero-meta'>支出占收入 {expenseRate}% · 预警仓 {warnCount} 个</Text>
         ) : (
           <Text
-            className='zero-based warn'
+            className='hero-meta warn'
             onClick={() => Taro.navigateTo({ url: '/pages/income/allocate/index' })}
           >
-            尚未登记本月收入，请先零基分仓
+            尚未登记本月收入，去零基分仓
           </Text>
         )}
       </View>

@@ -1,3 +1,3 @@
 export default definePageConfig({
-  navigationBarTitleText: '预算仓',
+  navigationBarTitleText: 'FinPilot',
 })
