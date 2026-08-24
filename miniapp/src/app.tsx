@@ -1,15 +1,18 @@
 import { PropsWithChildren } from 'react'
 import { useLaunch } from '@tarojs/taro'
 
+import { ensureLogin } from '@/services/auth'
 import { fetchEnums } from '@/services/finpilot'
 
 import './app.scss'
 
 function App({ children }: PropsWithChildren) {
   useLaunch(() => {
-    fetchEnums().catch(() => {
-      // enums are optional at boot; pages will retry
-    })
+    ensureLogin()
+      .then(() => fetchEnums())
+      .catch(() => {
+        // pages will surface errors; login retried on next API 401
+      })
   })
 
   return children

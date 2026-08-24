@@ -1,0 +1,4 @@
+api.somehboxs.top {
+	encode gzip
+	reverse_proxy api:8000
+}

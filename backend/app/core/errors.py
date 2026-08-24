@@ -62,6 +62,11 @@ class SpendRejectedError(AppError):
         super().__init__("SPEND_REJECTED", message, status_code=400)
 
 
+class UnauthorizedError(AppError):
+    def __init__(self, message: str = "Unauthorized") -> None:
+        super().__init__("UNAUTHORIZED", message, status_code=401)
+
+
 class DemoDisabledError(AppError):
     def __init__(self) -> None:
         super().__init__(

@@ -1,6 +1,7 @@
 import Taro from '@tarojs/taro'
 
 import { API_BASE, USER_ID } from '@/config'
+import { getAuthToken, relogin } from '@/services/auth'
 
 interface RequestOptions {
   method?: keyof Taro.request.Method
@@ -35,17 +36,36 @@ export async function request<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const { method = 'GET', data, header, timeout = 10000 } = options
-  const res = await Taro.request<T & ApiErrorBody>({
-    url: `${API_BASE}${path}`,
-    method,
-    data,
-    timeout,
-    header: {
+
+  const buildHeaders = (): Record<string, string> => {
+    const token = getAuthToken()
+    const base: Record<string, string> = {
       'Content-Type': 'application/json',
-      'X-User-Id': String(USER_ID),
       ...header,
-    },
-  })
+    }
+    if (token) {
+      base.Authorization = `Bearer ${token}`
+    } else {
+      base['X-User-Id'] = String(USER_ID)
+    }
+    return base
+  }
+
+  const doRequest = () =>
+    Taro.request<T & ApiErrorBody>({
+      url: `${API_BASE}${path}`,
+      method,
+      data,
+      timeout,
+      header: buildHeaders(),
+    })
+
+  let res = await doRequest()
+
+  if (res.statusCode === 401 && getAuthToken()) {
+    await relogin()
+    res = await doRequest()
+  }
 
   if (res.statusCode >= 400) {
     const body = res.data as ApiErrorBody

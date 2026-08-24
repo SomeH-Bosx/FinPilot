@@ -40,14 +40,20 @@ def test_demo_seed_and_reset(client):
 def test_demo_disabled(client, monkeypatch):
     monkeypatch.setenv("ENABLE_DEMO_APIS", "false")
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("AUTH_SECRET", "auth-test-secret")
 
     from app.core.config import get_settings
     from app.llm.factory import reset_provider_cache
+    from app.services.auth_token import create_access_token
 
     get_settings.cache_clear()
     reset_provider_cache()
 
-    resp = client.post("/v1/demo/seed", headers={"X-User-Id": "1"})
+    token = create_access_token(1, "auth-test-secret")
+    resp = client.post(
+        "/v1/demo/seed",
+        headers={"Authorization": f"Bearer {token}"},
+    )
     assert resp.status_code == 403
     assert resp.json()["error"]["code"] == "DEMO_DISABLED"
 

@@ -3,7 +3,7 @@ module.exports = {
     NODE_ENV: '"production"',
   },
   defineConstants: {
-    TARO_APP_API_BASE: '"http://127.0.0.1:8000"',
+    TARO_APP_API_BASE: '"https://api.somehboxs.top"',
   },
   mini: {},
   h5: {},

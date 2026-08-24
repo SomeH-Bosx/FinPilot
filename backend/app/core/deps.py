@@ -5,8 +5,10 @@ from typing import Annotated, Generator
 
 from fastapi import Depends, Header
 
+from app.core.config import get_settings
 from app.core.db import connect
-from app.core.errors import NotFoundError, ValidationAppError
+from app.core.errors import NotFoundError, UnauthorizedError, ValidationAppError
+from app.services.auth_token import verify_access_token
 
 
 def get_db() -> Generator[sqlite3.Connection, None, None]:
@@ -21,15 +23,41 @@ def get_db() -> Generator[sqlite3.Connection, None, None]:
         conn.close()
 
 
-def get_user_id(
-    x_user_id: Annotated[int | None, Header(alias="X-User-Id")] = None,
-    db: sqlite3.Connection = Depends(get_db),
+def _resolve_user_id(
+    db: sqlite3.Connection,
+    *,
+    authorization: str | None,
+    x_user_id: int | None,
 ) -> int:
-    user_id = x_user_id if x_user_id is not None else 1
-    row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
-    if row is None:
-        raise NotFoundError(f"User {user_id} not found")
-    return int(row["id"])
+    settings = get_settings()
+
+    if authorization:
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() == "bearer" and token.strip():
+            user_id = verify_access_token(token.strip(), settings.auth_secret)
+            if user_id is None:
+                raise UnauthorizedError("Invalid or expired token")
+            row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+            if row is None:
+                raise UnauthorizedError("User not found")
+            return user_id
+
+    if settings.app_env != "production":
+        user_id = x_user_id if x_user_id is not None else 1
+        row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        if row is None:
+            raise NotFoundError(f"User {user_id} not found")
+        return int(row["id"])
+
+    raise UnauthorizedError("Login required")
+
+
+def get_user_id(
+    db: sqlite3.Connection = Depends(get_db),
+    authorization: Annotated[str | None, Header()] = None,
+    x_user_id: Annotated[int | None, Header(alias="X-User-Id")] = None,
+) -> int:
+    return _resolve_user_id(db, authorization=authorization, x_user_id=x_user_id)
 
 
 def require_bucket(db: sqlite3.Connection, code: str) -> None:

@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-chat"
     deepseek_base_url: str = "https://api.deepseek.com"
 
+    wechat_app_id: str = ""
+    wechat_app_secret: str = ""
+    auth_secret: str = "dev-insecure-change-me-in-production"
+
 
 @lru_cache
 def get_settings() -> Settings:
