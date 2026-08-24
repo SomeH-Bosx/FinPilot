@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Picker, Text, View } from '@tarojs/components'
-import Taro, { useDidShow } from '@tarojs/taro'
+import Taro from '@tarojs/taro'
 
 import TxListItem from '@/components/TxListItem'
+import TabPage from '@/components/TabPage'
+import { emitDataChanged, useTabRefresh } from '@/hooks/useTabRefresh'
 import { currentMonth, formatDayHeader, formatMoney } from '@/services/api'
 import { deleteTransaction, fetchEnums, fetchTransactions } from '@/services/finpilot'
 import type { EnumItem, Transaction } from '@/types/api'
@@ -74,6 +76,7 @@ export default function LedgerPage() {
   const [accountIdx, setAccountIdx] = useState(0)
   const [startDate, setStartDate] = useState(defaults.start)
   const [endDate, setEndDate] = useState(defaults.end)
+  const hasData = useRef(false)
 
   const bucketFilter = bucketIdx === 0 ? ALL : buckets[bucketIdx - 1]?.code
   const accountFilter = accountIdx === 0 ? ALL : accounts[accountIdx - 1]?.code
@@ -83,7 +86,7 @@ export default function LedgerPage() {
       Taro.showToast({ title: '开始日期不能晚于结束日期', icon: 'none' })
       return
     }
-    setLoading(true)
+    if (!hasData.current) setLoading(true)
     try {
       const data = await fetchTransactions({
         limit: 100,
@@ -94,6 +97,7 @@ export default function LedgerPage() {
       })
       setItems(data.items)
       setTotal(data.summary.expense_total)
+      hasData.current = true
     } catch (err) {
       Taro.showToast({
         title: err instanceof Error ? err.message : '加载失败',
@@ -104,13 +108,18 @@ export default function LedgerPage() {
     }
   }, [bucketFilter, accountFilter, startDate, endDate])
 
-  useDidShow(() => {
+  const loadEnums = useCallback(() => {
     fetchEnums()
       .then((data) => {
         setBuckets(data.buckets)
         setAccounts(data.accounts)
       })
       .catch(() => {})
+  }, [])
+
+  useTabRefresh(() => {
+    loadEnums()
+    return load()
   })
 
   useEffect(() => {
@@ -159,6 +168,7 @@ export default function LedgerPage() {
         if (!res.confirm) return
         try {
           await deleteTransaction(tx.id)
+          emitDataChanged()
           Taro.showToast({ title: '已删除', icon: 'success' })
           load()
         } catch (err) {
@@ -183,14 +193,14 @@ export default function LedgerPage() {
 
   if (loading && !items.length) {
     return (
-      <View className='page ledger'>
+      <TabPage className='page ledger'>
         <Text className='muted'>加载中…</Text>
-      </View>
+      </TabPage>
     )
   }
 
   return (
-    <View className='page ledger'>
+    <TabPage className='page ledger'>
       <View className='card head'>
         <Text className='section-title'>流水 · {dateRangeLabel}</Text>
         <Text className='muted'>筛选后支出 {formatMoney(total)}</Text>
@@ -283,6 +293,6 @@ export default function LedgerPage() {
           <Text className='empty'>该条件下暂无流水</Text>
         </View>
       )}
-    </View>
+    </TabPage>
   )
 }

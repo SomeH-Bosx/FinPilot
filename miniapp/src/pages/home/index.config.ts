@@ -1,3 +1,5 @@
 export default definePageConfig({
-  navigationBarTitleText: 'FinPilot',
+  navigationStyle: 'custom',
+  enablePullDownRefresh: true,
+  backgroundTextStyle: 'dark',
 })

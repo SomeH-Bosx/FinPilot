@@ -3,6 +3,7 @@ import { Button, Input, Picker, Text, View } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 
 import { fetchEnums, getTransaction, updateTransaction } from '@/services/finpilot'
+import { emitDataChanged } from '@/hooks/useTabRefresh'
 import type { AccountCode, BucketCode, EnumItem, Transaction } from '@/types/api'
 
 import './index.scss'
@@ -78,6 +79,7 @@ export default function LedgerEditPage() {
         note: note.trim() || null,
         occurred_at: `${occurredDate}T12:00:00+08:00`,
       })
+      emitDataChanged()
       Taro.showToast({ title: '已保存', icon: 'success' })
       setTimeout(() => Taro.navigateBack(), 400)
     } catch (err) {

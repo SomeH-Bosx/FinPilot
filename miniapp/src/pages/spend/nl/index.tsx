@@ -12,6 +12,7 @@ import Taro from '@tarojs/taro'
 
 import ApprovalBanner from '@/components/ApprovalBanner'
 import { APPROVAL_LABELS } from '@/config'
+import { emitDataChanged } from '@/hooks/useTabRefresh'
 import type {
   AccountCode,
   ApprovalResult,
@@ -42,6 +43,8 @@ export default function SpendNlPage() {
   const [accounts, setAccounts] = useState<EnumItem[]>([])
 
   const [manualAmount, setManualAmount] = useState('')
+  const [manualMerchant, setManualMerchant] = useState('')
+  const [manualNote, setManualNote] = useState('')
   const [manualBucketIdx, setManualBucketIdx] = useState(0)
   const [manualAccountIdx, setManualAccountIdx] = useState(0)
 
@@ -102,6 +105,8 @@ export default function SpendNlPage() {
         setParse(res.parse)
         setStep('manual')
         setManualAmount(res.parse.amount ? String(res.parse.amount) : '')
+        setManualMerchant(res.parse.merchant || '')
+        setManualNote(res.parse.note || '')
         return
       }
       setParse(res.parse)
@@ -110,6 +115,9 @@ export default function SpendNlPage() {
       setStep('confirm')
     } catch {
       Taro.showToast({ title: '解析失败，请手工填写', icon: 'none' })
+      setManualAmount('')
+      setManualMerchant(text.trim())
+      setManualNote('')
       setStep('manual')
     } finally {
       Taro.hideLoading()
@@ -143,21 +151,23 @@ export default function SpendNlPage() {
     const bucket = bucketCodes[manualBucketIdx] || 'daily_food'
     const account = accountCodes[manualAccountIdx] || 'wechat'
     const occurredAt = new Date().toISOString()
+    const merchant = manualMerchant.trim() || null
+    const note = manualNote.trim() || null
     setParse({
       amount,
       currency: 'CNY',
       bucket,
       account,
-      merchant: null,
-      note: null,
+      merchant,
+      note,
       occurred_at: occurredAt,
       confidence: 1,
       needs_clarification: false,
-      raw_text: text || '手工录入',
+      raw_text: text.trim() || merchant || note || '手工录入',
     })
     setLoading(true)
     try {
-      await refreshApproval(amount, bucket, occurredAt)
+      await refreshApproval(amount, bucket, occurredAt, merchant, note)
       setOverride(false)
       setStep('confirm')
     } catch (err) {
@@ -196,6 +206,7 @@ export default function SpendNlPage() {
         remaining_before: approval.remaining_before,
         override,
       })
+      emitDataChanged()
       Taro.showToast({ title: '已记账', icon: 'success' })
       setTimeout(() => {
         Taro.switchTab({ url: '/pages/home/index' })
@@ -259,33 +270,55 @@ export default function SpendNlPage() {
   if (step === 'manual') {
     return (
       <View className='page spend-nl'>
-        <View className='card'>
+        <View className='card form'>
           <Text className='section-title'>手工录入</Text>
+          <Text className='label'>金额</Text>
           <Input
-            className='field'
+            className='input'
             type='digit'
-            placeholder='金额'
+            placeholder='请输入金额'
             value={manualAmount}
+            adjustPosition
             onInput={(e) => setManualAmount(e.detail.value)}
           />
+          <Text className='label'>商户 / 关键词</Text>
+          <Input
+            className='input'
+            placeholder='如：沙县、滴滴、京东'
+            value={manualMerchant}
+            maxlength={80}
+            adjustPosition
+            onInput={(e) => setManualMerchant(e.detail.value)}
+          />
+          <Text className='label'>备注</Text>
+          <Textarea
+            className='textarea textarea-sm'
+            placeholder='补充说明（可选）'
+            value={manualNote}
+            maxlength={200}
+            adjustPosition
+            onInput={(e) => setManualNote(e.detail.value)}
+          />
+          <Text className='label'>预算仓</Text>
           <Picker
             mode='selector'
             range={buckets.map((b) => b.label)}
             value={manualBucketIdx}
             onChange={(e) => setManualBucketIdx(Number(e.detail.value))}
           >
-            <View className='picker-row'>
-              预算仓：{buckets[manualBucketIdx]?.label || '日常吃喝'}
+            <View className='picker'>
+              {buckets[manualBucketIdx]?.label || '日常吃喝'}
             </View>
           </Picker>
+          <Text className='label'>支付账户</Text>
           <Picker
             mode='selector'
             range={accounts.map((a) => a.label)}
             value={manualAccountIdx}
             onChange={(e) => setManualAccountIdx(Number(e.detail.value))}
           >
-            <View className='picker-row'>
-              账户：{accounts[manualAccountIdx]?.label || '微信'}
+            <View className='picker'>
+              {accounts[manualAccountIdx]?.label || '微信'}
             </View>
           </Picker>
           <Button className='primary-btn' loading={loading} onClick={onManualSubmit}>
@@ -324,8 +357,24 @@ export default function SpendNlPage() {
         >
           <View className='picker-row'>账户：{accounts.find((a) => a.code === selectedAccount)?.label}</View>
         </Picker>
-        {parse?.merchant ? <Text className='meta'>商户：{parse.merchant}</Text> : null}
-        {parse?.note ? <Text className='meta'>备注：{parse.note}</Text> : null}
+        <Text className='label'>商户 / 关键词</Text>
+        <Input
+          className='input'
+          placeholder='商户或关键词'
+          value={parse?.merchant || ''}
+          maxlength={80}
+          adjustPosition
+          onInput={(e) => parse && setParse({ ...parse, merchant: e.detail.value || null })}
+        />
+        <Text className='label'>备注</Text>
+        <Textarea
+          className='textarea textarea-sm'
+          placeholder='备注（可选）'
+          value={parse?.note || ''}
+          maxlength={200}
+          adjustPosition
+          onInput={(e) => parse && setParse({ ...parse, note: e.detail.value || null })}
+        />
         <Text className='meta muted'>原文：{parse?.raw_text}</Text>
 
         {approval ? <ApprovalBanner approval={approval} /> : null}

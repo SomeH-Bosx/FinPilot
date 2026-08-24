@@ -5,7 +5,7 @@
   "description": "FinPilot WeChat Mini Program",
   "scripts": {
     "gen:icons": "python scripts/gen_tab_icons.py",
-    "prebuild:weapp": "npm run gen:icons",
+    "predev:weapp": "npm run gen:icons",
     "build:weapp": "taro build --type weapp",
     "dev:weapp": "npm run build:weapp -- --watch",
     "build:h5": "taro build --type h5",

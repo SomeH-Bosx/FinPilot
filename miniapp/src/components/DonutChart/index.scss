@@ -2,13 +2,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  margin: 8px 0 16px;
+  gap: 16px;
+  margin: 8px 0 12px;
 }
 
 .donut-ring {
-  width: 220px;
-  height: 220px;
+  width: 200px;
+  height: 200px;
   border-radius: 50%;
   flex-shrink: 0;
   display: flex;
@@ -16,9 +16,13 @@
   justify-content: center;
 }
 
+.donut-ring--animate {
+  animation: donut-pop 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .donut-hole {
-  width: 128px;
-  height: 128px;
+  width: 116px;
+  height: 116px;
   border-radius: 50%;
   background: #fff;
   display: flex;
@@ -28,16 +32,16 @@
 }
 
 .donut-title {
-  font-size: 20px;
+  font-size: 18px;
   color: #9ca3af;
 }
 
 .donut-value {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 600;
   color: #111827;
   margin-top: 4px;
-  max-width: 110px;
+  max-width: 100px;
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -51,20 +55,24 @@
 .legend-row {
   display: flex;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   gap: 8px;
 }
 
+.legend-row--animate {
+  animation: legend-in 0.45s ease-out both;
+}
+
 .legend-dot {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 4px;
   flex-shrink: 0;
 }
 
 .legend-label {
   flex: 1;
-  font-size: 24px;
+  font-size: 20px;
   color: #374151;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -72,7 +80,31 @@
 }
 
 .legend-pct {
-  font-size: 24px;
+  font-size: 20px;
   color: #6b7280;
   flex-shrink: 0;
+}
+
+@keyframes donut-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) rotate(-120deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes legend-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }

@@ -1,8 +1,10 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Text, View } from '@tarojs/components'
-import Taro, { useDidShow } from '@tarojs/taro'
+import Taro from '@tarojs/taro'
 
 import DonutChart, { donutColors } from '@/components/DonutChart'
+import TabPage from '@/components/TabPage'
+import { useTabRefresh } from '@/hooks/useTabRefresh'
 import { currentMonth, formatMoney } from '@/services/api'
 import { fetchMonthlyAnalysis, refreshMonthlyAnalysis } from '@/services/finpilot'
 import type { MonthlyAnalysisResponse, MonthlyStats } from '@/types/api'
@@ -24,16 +26,20 @@ export default function AnalysisPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState(false)
+  const [animTick, setAnimTick] = useState(0)
+  const hasData = useRef(false)
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true)
-    else setLoading(true)
+    else if (!hasData.current) setLoading(true)
     setLoadError(false)
     try {
       const res = refresh
         ? await refreshMonthlyAnalysis(currentMonth())
         : await fetchMonthlyAnalysis(currentMonth())
       setData(res)
+      hasData.current = true
+      setAnimTick((t) => t + 1)
     } catch (err) {
       if (!refresh) setData(null)
       setLoadError(true)
@@ -47,9 +53,7 @@ export default function AnalysisPage() {
     }
   }, [])
 
-  useDidShow(() => {
-    load()
-  })
+  useTabRefresh(() => load(false))
 
   const goAllocate = () => {
     Taro.navigateTo({ url: '/pages/income/allocate/index' })
@@ -97,15 +101,15 @@ export default function AnalysisPage() {
 
   if (loading && !data) {
     return (
-      <View className='page analysis'>
+      <TabPage className='page analysis'>
         <Text className='muted'>加载中…</Text>
-      </View>
+      </TabPage>
     )
   }
 
   if (!data && loadError) {
     return (
-      <View className='page analysis'>
+      <TabPage className='page analysis'>
         <View className='card'>
           <Text className='section-title'>月度预算分析</Text>
           <Text className='muted empty-hint'>
@@ -115,13 +119,13 @@ export default function AnalysisPage() {
             重试
           </View>
         </View>
-      </View>
+      </TabPage>
     )
   }
 
   if (data?.empty_state === 'no_income') {
     return (
-      <View className='page analysis'>
+      <TabPage className='page analysis'>
         <View className='card'>
           <Text className='section-title'>月度预算分析</Text>
           <Text className='muted empty-hint'>
@@ -131,7 +135,7 @@ export default function AnalysisPage() {
             去登记收入并分仓
           </View>
         </View>
-      </View>
+      </TabPage>
     )
   }
 
@@ -146,23 +150,23 @@ export default function AnalysisPage() {
   )
 
   return (
-    <View className='page analysis'>
+    <TabPage className='page analysis'>
       <View className='card dashboard'>
         <Text className='section-title'>数据看板 · {data.month}</Text>
-        <View className='kpi-row'>
-          <View className='kpi'>
+        <View className='kpi-row' key={animTick}>
+          <View className='kpi kpi-animate kpi-animate-1'>
             <Text className='kpi-label'>收入</Text>
             <Text className='kpi-value'>{formatMoney(stats.income_total)}</Text>
           </View>
-          <View className='kpi'>
+          <View className='kpi kpi-animate kpi-animate-2'>
             <Text className='kpi-label'>支出</Text>
             <Text className='kpi-value'>{formatMoney(stats.expense_total)}</Text>
           </View>
-          <View className='kpi'>
+          <View className='kpi kpi-animate kpi-animate-3'>
             <Text className='kpi-label'>仓剩余</Text>
             <Text className='kpi-value'>{formatMoney(remaining)}</Text>
           </View>
-          <View className='kpi'>
+          <View className='kpi kpi-animate kpi-animate-4'>
             <Text className='kpi-label'>储蓄动用</Text>
             <Text className='kpi-value'>{savRate == null ? '—' : `${savRate}%`}</Text>
           </View>
@@ -170,6 +174,8 @@ export default function AnalysisPage() {
 
         <Text className='sub-title'>支出结构</Text>
         <DonutChart
+          key={`main-${animTick}`}
+          animate
           slices={donutSlices}
           centerTitle='本月支出'
           centerValue={formatMoney(stats.expense_total)}
@@ -252,12 +258,14 @@ export default function AnalysisPage() {
           />
           {nextMonthSlices.map((s) => (
             <View className='next-row' key={s.bucket}>
-              <View className='next-left'>
+              <View className='next-main'>
                 <View className='next-dot' style={{ background: s.color }} />
                 <Text className='next-label'>{s.label}</Text>
               </View>
-              <Text className='next-pct'>{s.pct.toFixed(0)}%</Text>
-              <Text className='next-amt'>{formatMoney(s.amount)}</Text>
+              <View className='next-values'>
+                <Text className='next-pct'>{s.pct.toFixed(0)}%</Text>
+                <Text className='next-amt'>{formatMoney(s.amount)}</Text>
+              </View>
             </View>
           ))}
         </View>
@@ -278,6 +286,6 @@ export default function AnalysisPage() {
             ? '规则模板文案'
             : `模型 · ${data.meta?.provider}/${data.meta?.model}`}
       </Text>
-    </View>
+    </TabPage>
   )
 }

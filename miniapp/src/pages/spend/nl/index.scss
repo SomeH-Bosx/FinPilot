@@ -1,13 +1,17 @@
 .spend-nl {
   .textarea {
     width: 100%;
-    min-height: 180px;
-    padding: 16px;
+    min-height: 140px;
+    padding: 14px 16px;
     box-sizing: border-box;
     background: #f9fafb;
     border-radius: 12px;
-    font-size: 28px;
+    font-size: 24px;
     margin-bottom: 12px;
+  }
+
+  .textarea-sm {
+    min-height: 100px;
   }
 
   .hint {
@@ -15,18 +19,45 @@
     margin-bottom: 8px;
   }
 
-  .field {
-    background: #f9fafb;
-    border-radius: 12px;
-    padding: 16px;
-    margin-bottom: 16px;
-    font-size: 28px;
+  .form {
+    .label {
+      display: block;
+      font-size: 20px;
+      color: #6b7280;
+      margin-bottom: 8px;
+    }
+
+    .input {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 76px;
+      height: 76px;
+      line-height: 76px;
+      background: #f9fafb;
+      border-radius: 12px;
+      padding: 0 16px;
+      margin-bottom: 16px;
+      font-size: 24px;
+    }
+
+    .picker {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 76px;
+      line-height: 76px;
+      background: #f9fafb;
+      border-radius: 12px;
+      padding: 0 16px;
+      margin-bottom: 16px;
+      font-size: 24px;
+      color: #111827;
+    }
   }
 
   .picker-row {
-    padding: 18px 0;
+    padding: 14px 0;
     border-bottom: 1px solid #f3f4f6;
-    font-size: 28px;
+    font-size: 24px;
     color: #111827;
   }
 
@@ -38,19 +69,39 @@
   }
 
   .amount {
-    font-size: 48px;
+    font-size: 40px;
     font-weight: 700;
     color: #111827;
   }
 
   .confidence {
-    font-size: 22px;
+    font-size: 20px;
     color: #9ca3af;
+  }
+
+  .label {
+    display: block;
+    font-size: 20px;
+    color: #6b7280;
+    margin: 12px 0 8px;
+  }
+
+  .input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 76px;
+    height: 76px;
+    line-height: 76px;
+    background: #f9fafb;
+    border-radius: 12px;
+    padding: 0 16px;
+    margin-bottom: 8px;
+    font-size: 24px;
   }
 
   .meta {
     display: block;
-    font-size: 24px;
+    font-size: 20px;
     color: #4b5563;
     margin-top: 8px;
   }
@@ -59,14 +110,14 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 20px;
+    margin-top: 16px;
     padding: 12px;
     background: #fff7ed;
     border-radius: 12px;
   }
 
   .override-text {
-    font-size: 24px;
+    font-size: 20px;
     color: #9a3412;
   }
 }

@@ -90,6 +90,15 @@ export function formatDateLabel(iso: string): string {
   return `${m}月${day}日 ${hh}:${mm}`
 }
 
+/** Time only, e.g. 14:30 — for ledger list rows. */
+export function formatTimeLabel(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
 export function formatDayHeader(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso

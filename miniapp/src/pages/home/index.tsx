@@ -1,9 +1,11 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Text, View } from '@tarojs/components'
-import Taro, { useDidShow } from '@tarojs/taro'
+import Taro from '@tarojs/taro'
 
 import BucketProgress from '@/components/BucketProgress'
+import TabPage from '@/components/TabPage'
 import TxListItem from '@/components/TxListItem'
+import { useTabRefresh } from '@/hooks/useTabRefresh'
 import { currentMonth, formatMoney } from '@/services/api'
 import { fetchDashboardSummary } from '@/services/finpilot'
 import type { DashboardSummary, Transaction } from '@/types/api'
@@ -29,13 +31,15 @@ export default function HomePage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
+  const hasData = useRef(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
     setLoadError(false)
+    if (!hasData.current) setLoading(true)
     try {
       const data = await fetchDashboardSummary(currentMonth())
       setSummary(data)
+      hasData.current = true
     } catch (err) {
       setLoadError(true)
       Taro.showToast({
@@ -47,9 +51,7 @@ export default function HomePage() {
     }
   }, [])
 
-  useDidShow(() => {
-    load()
-  })
+  useTabRefresh(load)
 
   const goSpend = () => {
     Taro.showLoading({ title: '打开中', mask: true })
@@ -79,15 +81,15 @@ export default function HomePage() {
 
   if (loading && !summary) {
     return (
-      <View className='page home'>
+      <TabPage className='page home'>
         <Text className='muted'>加载中…</Text>
-      </View>
+      </TabPage>
     )
   }
 
   if (!summary && loadError) {
     return (
-      <View className='page home'>
+      <TabPage className='page home'>
         <View className='card'>
           <Text className='section-title'>首页加载失败</Text>
           <Text className='muted empty-hint'>请确认后端已启动。</Text>
@@ -95,7 +97,7 @@ export default function HomePage() {
             重试
           </View>
         </View>
-      </View>
+      </TabPage>
     )
   }
 
@@ -110,7 +112,7 @@ export default function HomePage() {
       : null
 
   return (
-    <View className='page home'>
+    <TabPage className='page home'>
       <View className='hero card'>
         <Text className='hero-label'>{month} · 本月支出</Text>
         <Text className='hero-amount'>{formatMoney(summary?.expense_total || 0)}</Text>
@@ -144,17 +146,6 @@ export default function HomePage() {
         )}
       </View>
 
-      <View className='card'>
-        <Text className='section-title'>预算仓剩余</Text>
-        {summary?.buckets?.length ? (
-          summary.buckets.map((b) => (
-            <BucketProgress key={b.bucket} bucket={b} compact />
-          ))
-        ) : (
-          <Text className='empty'>暂无分仓数据</Text>
-        )}
-      </View>
-
       <View className='card cta' hoverClass='cta-hover' onClick={goSpend}>
         <Text className='cta-title'>用一句话记一笔消费</Text>
         <Text className='cta-hint'>「午饭沙县 18」</Text>
@@ -168,6 +159,17 @@ export default function HomePage() {
         >
           开始记账
         </View>
+      </View>
+
+      <View className='card'>
+        <Text className='section-title'>预算仓剩余</Text>
+        {summary?.buckets?.length ? (
+          summary.buckets.map((b) => (
+            <BucketProgress key={b.bucket} bucket={b} compact />
+          ))
+        ) : (
+          <Text className='empty'>暂无分仓数据</Text>
+        )}
       </View>
 
       <View className='card'>
@@ -185,6 +187,6 @@ export default function HomePage() {
           <Text className='empty'>还没有消费记录</Text>
         )}
       </View>
-    </View>
+    </TabPage>
   )
 }

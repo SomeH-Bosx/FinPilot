@@ -30,10 +30,11 @@ def dashboard_summary(db: DbDep, user_id: UserDep, month: str | None = None) -> 
         """
         SELECT * FROM transactions
         WHERE user_id = ? AND type = 'expense'
+          AND occurred_at >= ? AND occurred_at < ?
         ORDER BY occurred_at DESC, id DESC
         LIMIT 3
         """,
-        (user_id,),
+        (user_id, start, end),
     ).fetchall()
     return {
         "month": month,
