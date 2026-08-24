@@ -11,16 +11,25 @@
   }
 
   .input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 88px;
+    height: 88px;
+    line-height: 88px;
     background: #f9fafb;
     border-radius: 12px;
-    padding: 16px 20px;
+    padding: 0 20px;
     font-size: 28px;
   }
 
   .picker {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 88px;
+    line-height: 88px;
     background: #f9fafb;
     border-radius: 12px;
-    padding: 16px 20px;
+    padding: 0 20px;
     font-size: 28px;
     color: #111827;
   }

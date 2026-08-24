@@ -1,0 +1,75 @@
+.analysis-detail {
+  .line {
+    display: block;
+    margin-bottom: 12px;
+  }
+
+  .reco-grid {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .reco-cell {
+    flex: 1;
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 16px 12px;
+    text-align: center;
+  }
+
+  .reco-k {
+    display: block;
+    font-size: 20px;
+    color: #6b7280;
+    margin-bottom: 6px;
+  }
+
+  .reco-v {
+    display: block;
+    font-size: 28px;
+    font-weight: 600;
+    color: #111827;
+
+    &.accent {
+      color: #2f54eb;
+    }
+  }
+
+  .rationale {
+    display: block;
+    font-size: 26px;
+    color: #4b5563;
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+
+  .tip {
+    display: block;
+    margin-top: 8px;
+    line-height: 1.45;
+  }
+
+  .action-card {
+    padding: 16px 0;
+    border-bottom: 1px solid #f3f4f6;
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  .action-title {
+    display: block;
+    font-size: 28px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .action-body {
+    display: block;
+    font-size: 24px;
+    color: #4b5563;
+    line-height: 1.5;
+  }
+}

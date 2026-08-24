@@ -5,6 +5,7 @@ from datetime import datetime
 
 from app.core.timeutil import CN_TZ, parse_dt, relative_day
 from app.schemas.common import ExpenseExtractModel
+from app.services.bucket_catalog import DEFAULT_KEYWORDS
 
 _AMOUNT_RE = re.compile(
     r"(?P<amount>\d+(?:\.\d{1,2})?)\s*元?|(?:¥|￥)\s*(?P<amount2>\d+(?:\.\d{1,2})?)"
@@ -34,34 +35,26 @@ def _extract_account(text: str) -> str | None:
     return None
 
 
-def _extract_bucket(text: str) -> str | None:
-    if any(k in text for k in ("电影", "游戏", "聚餐", "娱乐", "KTV")):
-        return "entertainment"
-    if any(k in text for k in ("书", "课", "考试", "学费", "网课")):
-        return "education"
-    if any(k in text for k in ("余额宝", "存款", "储蓄", "不花")):
-        return "savings"
-    if any(k in text for k in ("衣服", "网购", "数码", "拼多多", "淘宝", "京东")):
-        return "shopping"
-    if any(
-        k in text
-        for k in (
-            "午饭",
-            "晚饭",
-            "早餐",
-            "外卖",
-            "美团",
-            "咖啡",
-            "火锅",
-            "沙县",
-            "地铁",
-            "滴滴",
-            "打车",
-            "公交",
-            "买菜",
-        )
-    ):
-        return "daily_food"
+def _extract_bucket(
+    text: str,
+    keyword_map: dict[str, list[str]] | None = None,
+) -> str | None:
+    mapping = keyword_map or DEFAULT_KEYWORDS
+    # Prefer longer / more specific keyword hits; scan in deterministic order
+    # with savings/entertainment before generic food when ties.
+    preferred = [
+        "entertainment",
+        "education",
+        "savings",
+        "shopping",
+        "daily_food",
+    ]
+    ordered = [c for c in preferred if c in mapping]
+    ordered.extend(c for c in mapping if c not in preferred)
+    for code in ordered:
+        kws = mapping.get(code) or []
+        if any(k in text for k in kws):
+            return code
     return None
 
 
@@ -92,6 +85,8 @@ def heuristic_parse_expense(
     text: str,
     *,
     reference_now: str,
+    keyword_map: dict[str, list[str]] | None = None,
+    bucket_labels: list[str] | None = None,
 ) -> ExpenseExtractModel:
     """Deterministic fallback used when LLM fails; also powers golden tests."""
     ref = parse_dt(reference_now)
@@ -116,7 +111,7 @@ def heuristic_parse_expense(
         )
 
     amount = _extract_amount(stripped)
-    bucket = _extract_bucket(stripped)
+    bucket = _extract_bucket(stripped, keyword_map)
     account = _extract_account(stripped)
     merchant = _extract_merchant(stripped)
     occurred = _occurred_at(stripped, ref)
@@ -126,7 +121,8 @@ def heuristic_parse_expense(
     if amount is None:
         clarify = "这笔消费大概花了多少元？"
     elif bucket is None:
-        clarify = "应记入哪个预算仓（吃喝/娱乐/购物/学习/储蓄）？"
+        labels = "、".join(bucket_labels) if bucket_labels else "吃喝/娱乐/购物/学习/储蓄"
+        clarify = f"应记入哪个预算仓（{labels}）？"
 
     note = None
     if "同事" in stripped:
@@ -142,7 +138,7 @@ def heuristic_parse_expense(
         intent="expense",
         amount=amount,
         currency="CNY",
-        bucket=bucket,  # type: ignore[arg-type]
+        bucket=bucket,
         account=account,  # type: ignore[arg-type]
         merchant=merchant,
         note=note,

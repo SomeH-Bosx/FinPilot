@@ -2,14 +2,6 @@ from __future__ import annotations
 
 import sqlite3
 
-BUCKET_CODES = (
-    "daily_food",
-    "entertainment",
-    "shopping",
-    "education",
-    "savings",
-)
-
 
 def invalidate_analysis_cache(
     db: sqlite3.Connection,

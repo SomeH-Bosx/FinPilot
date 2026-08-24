@@ -16,6 +16,7 @@ BUCKET_SEED: list[tuple[str, str, int]] = [
     ("savings", "储蓄", 5),
 ]
 
+# Imported lazily in seed to avoid circular imports at module load for keywords
 ACCOUNT_SEED: list[tuple[str, str, int]] = [
     ("wechat", "微信", 1),
     ("alipay", "支付宝", 2),
@@ -34,7 +35,11 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS budget_buckets (
     code TEXT PRIMARY KEY,
     name_zh TEXT NOT NULL,
-    sort_order INTEGER NOT NULL DEFAULT 0
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_system INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    keywords TEXT,
+    created_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS accounts (
@@ -170,25 +175,82 @@ def _executemany(
     conn.executemany(sql, list(rows))
 
 
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {str(r[1]) for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _migrate_budget_buckets(conn: sqlite3.Connection) -> None:
+    cols = _table_columns(conn, "budget_buckets")
+    if "is_system" not in cols:
+        conn.execute(
+            "ALTER TABLE budget_buckets ADD COLUMN is_system INTEGER NOT NULL DEFAULT 0"
+        )
+    if "is_active" not in cols:
+        conn.execute(
+            "ALTER TABLE budget_buckets ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1"
+        )
+    if "keywords" not in cols:
+        conn.execute("ALTER TABLE budget_buckets ADD COLUMN keywords TEXT")
+    if "created_at" not in cols:
+        conn.execute("ALTER TABLE budget_buckets ADD COLUMN created_at TEXT")
+
+
 def init_db() -> None:
     with get_connection() as conn:
         conn.executescript(SCHEMA_SQL)
+        _migrate_budget_buckets(conn)
         _seed_enums(conn)
         _seed_demo_user(conn)
 
 
 def _seed_enums(conn: sqlite3.Connection) -> None:
-    _executemany(
-        conn,
-        """
-        INSERT INTO budget_buckets (code, name_zh, sort_order)
-        VALUES (?, ?, ?)
-        ON CONFLICT(code) DO UPDATE SET
-            name_zh = excluded.name_zh,
-            sort_order = excluded.sort_order
-        """,
-        BUCKET_SEED,
-    )
+    from app.services.bucket_catalog import DEFAULT_KEYWORDS
+    import json
+
+    now = _utc_now_iso()
+    for code, name_zh, sort_order in BUCKET_SEED:
+        kws = DEFAULT_KEYWORDS.get(code, [])
+        keywords = json.dumps(kws, ensure_ascii=False) if kws else None
+        existing = conn.execute(
+            "SELECT code FROM budget_buckets WHERE code = ?", (code,)
+        ).fetchone()
+        if existing is None:
+            conn.execute(
+                """
+                INSERT INTO budget_buckets
+                    (code, name_zh, sort_order, is_system, is_active, keywords, created_at)
+                VALUES (?, ?, ?, 1, 1, ?, ?)
+                """,
+                (code, name_zh, sort_order, keywords, now),
+            )
+        else:
+            # Refresh system flags and default keywords if empty; do not overwrite renamed labels
+            conn.execute(
+                """
+                UPDATE budget_buckets
+                SET is_system = 1,
+                    is_active = COALESCE(is_active, 1),
+                    keywords = CASE
+                        WHEN keywords IS NULL OR keywords = '' OR keywords = '[]'
+                        THEN ?
+                        ELSE keywords
+                    END,
+                    created_at = COALESCE(created_at, ?)
+                WHERE code = ?
+                """,
+                (keywords, now, code),
+            )
+            # Only reset name_zh on first seed conflict path if name was never customized —
+            # keep sort_order from seed for system buckets
+            conn.execute(
+                """
+                UPDATE budget_buckets
+                SET sort_order = ?
+                WHERE code = ? AND is_system = 1
+                """,
+                (sort_order, code),
+            )
+
     _executemany(
         conn,
         """
@@ -217,13 +279,15 @@ def _seed_demo_user(conn: sqlite3.Connection) -> None:
         )
 
 
-def list_buckets(conn: sqlite3.Connection) -> list[sqlite3.Row]:
-    return list(
-        conn.execute(
-            "SELECT code, name_zh AS label, sort_order "
-            "FROM budget_buckets ORDER BY sort_order, code"
-        )
+def list_buckets(conn: sqlite3.Connection, *, active_only: bool = True) -> list[sqlite3.Row]:
+    sql = (
+        "SELECT code, name_zh AS label, sort_order, is_system, is_active, keywords "
+        "FROM budget_buckets"
     )
+    if active_only:
+        sql += " WHERE is_active = 1"
+    sql += " ORDER BY sort_order, code"
+    return list(conn.execute(sql))
 
 
 def list_accounts(conn: sqlite3.Connection) -> list[sqlite3.Row]:

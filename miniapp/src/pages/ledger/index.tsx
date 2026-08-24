@@ -137,6 +137,8 @@ export default function LedgerPage() {
       </View>
 
       <View className='card filters'>
+        <Text className='section-title'>筛选</Text>
+        <Text className='filter-hint'>点击右侧选项切换预算仓或支付账户，立即刷新流水</Text>
         <View className='filter-row'>
           <Text className='filter-label'>预算仓</Text>
           <Picker
@@ -145,18 +147,22 @@ export default function LedgerPage() {
             value={bucketIdx}
             onChange={(e) => setBucketIdx(Number(e.detail.value))}
           >
-            <View className='filter-picker'>{bucketLabels[bucketIdx]}</View>
+            <View className='filter-picker'>
+              {bucketLabels[bucketIdx]} ›
+            </View>
           </Picker>
         </View>
         <View className='filter-row'>
-          <Text className='filter-label'>账户</Text>
+          <Text className='filter-label'>支付账户</Text>
           <Picker
             mode='selector'
             range={accountLabels}
             value={accountIdx}
             onChange={(e) => setAccountIdx(Number(e.detail.value))}
           >
-            <View className='filter-picker'>{accountLabels[accountIdx]}</View>
+            <View className='filter-picker'>
+              {accountLabels[accountIdx]} ›
+            </View>
           </Picker>
         </View>
       </View>

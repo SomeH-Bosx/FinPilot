@@ -8,18 +8,26 @@ from pydantic import ValidationError
 
 from app.core.config import get_settings
 from app.llm.factory import get_provider
-from app.llm.prompts.schemas import MONTHLY_BUDGET_ANALYSIS_SCHEMA, SYSTEM_PROMPT
+from app.llm.prompts.schemas import SYSTEM_PROMPT, monthly_analysis_schema_for
 from app.schemas.common import MonthlyBudgetAnalysisModel
 from app.services.aggregation import (
     aggregate_monthly_stats,
     cache_get,
     cache_save,
+    recommend_allocations,
     template_monthly_analysis,
 )
 from app.services.ai import _llm_structured
+from app.services.bucket_catalog import active_bucket_codes
 
 # WeChat request budget ~60s; local Ollama structured analysis often exceeds it.
 _OLLAMA_ANALYSIS_TIMEOUT_S = 40.0
+
+
+def _ensure_recommendations(analysis: dict, stats: dict) -> dict:
+    if not analysis.get("recommended_allocations"):
+        analysis = {**analysis, "recommended_allocations": recommend_allocations(stats)}
+    return analysis
 
 
 async def get_monthly_analysis(
@@ -45,10 +53,13 @@ async def get_monthly_analysis(
     if not refresh:
         cached = cache_get(db, user_id=user_id, month=month)
         if cached is not None:
+            analysis = cached["analysis"]
+            if analysis:
+                analysis = _ensure_recommendations(analysis, cached["stats"])
             return {
                 "month": month,
                 "stats": cached["stats"],
-                "analysis": cached["analysis"],
+                "analysis": analysis,
                 "meta": {
                     "from_cache": True,
                     "provider": cached["provider"],
@@ -69,13 +80,17 @@ async def get_monthly_analysis(
         provider_name = "template"
         model_name = "rule"
     else:
+        codes = active_bucket_codes(db)
+        schema = monthly_analysis_schema_for(codes)
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {
                 "role": "user",
                 "content": (
                     "根据下列月度统计写分析文案；禁止修改任何数字；"
-                    "恰好 3 条 actions，priority 为 1,2,3。\n"
+                    "恰好 3 条 actions，priority 为 1,2,3；"
+                    "recommended_allocations 的 pct 合计须为 100，"
+                    "并基于各仓消费占比给出下月分仓建议。\n"
                     + json.dumps(stats, ensure_ascii=False)
                 ),
             },
@@ -87,13 +102,14 @@ async def get_monthly_analysis(
                     user_id=user_id,
                     purpose="monthly_analysis",
                     messages=messages,
-                    schema=MONTHLY_BUDGET_ANALYSIS_SCHEMA,
+                    schema=schema,
                     temperature=0.4,
                     attempts=1,
                 ),
                 timeout=_OLLAMA_ANALYSIS_TIMEOUT_S,
             )
             analysis = MonthlyBudgetAnalysisModel.model_validate(raw).model_dump()
+            analysis = _ensure_recommendations(analysis, stats)
         except (ValidationError, TimeoutError, Exception):  # noqa: BLE001
             analysis = template_monthly_analysis(stats)
             provider_name = "template"

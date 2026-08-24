@@ -14,6 +14,7 @@
 | Day3 小程序 | 完成 | Taro TabBar + 首页/流水 + NL 确认卡闭环 |
 | Day4 分仓+分析 | 完成 | 零基分仓 UI、月度分析 API + 分析页三结论 |
 | Day5 演示 | 完成 | seed/reset、根 README、90s 脚本、简历量化 |
+| Post-Day5 增强 | 完成 | 动态仓 CRUD、分仓百分比/可改、分析看板与推荐 |
 
 ---
 
@@ -163,6 +164,27 @@ cd miniapp && npm run dev:weapp
 curl.exe -X POST http://127.0.0.1:8000/v1/demo/seed -H "X-User-Id: 1"
 # 小程序：首页仓剩余 → 记一笔 → 流水双标签 → 分析三结论
 # 按 docs/demo-90s.md 录屏（需自行完成录屏文件）
+```
+
+---
+
+## Post-Day5 · 分析增强 / 分仓 CRUD / UI
+
+**做了什么**
+
+- 动态预算仓：`GET/POST/PATCH/DELETE /v1/buckets`；系统仓可改名不可删；自定义仓可增删停用；enums/启发式/LLM 动态注入活跃仓。
+- 分仓页：加载当月收入进入编辑（`PUT /incomes/{id}`）；金额 / 百分比双模式；分析页「按推荐去改分仓」。
+- 分析：按消费占比生成 `recommended_allocations`（合计 100%，储蓄保护下限）；数据看板（KPI / 仓占比 / 审批 / Top）；可执行建议带占比数字。
+- UI：首页最近 3 笔可点进编辑；预算仓「管理仓种类」页；主按钮统一为 View。
+
+**验收复查**
+
+```text
+# 仓 CRUD
+curl.exe -X POST http://127.0.0.1:8000/v1/buckets -H "Content-Type: application/json" -H "X-User-Id: 1" -d "{\"name_zh\":\"交通\"}"
+# 分析推荐
+curl.exe "http://127.0.0.1:8000/v1/analysis/monthly?month=2026-08&refresh=true&skip_llm=true" -H "X-User-Id: 1"
+# 小程序：预算仓→管理 / 分仓百分比 / 分析看板 / 首页点最近流水
 ```
 
 ---

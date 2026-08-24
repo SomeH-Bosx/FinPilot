@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react'
-import { Button, Text, View } from '@tarojs/components'
+import { Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 
 import BucketProgress from '@/components/BucketProgress'
 import TxListItem from '@/components/TxListItem'
 import { currentMonth, formatMoney } from '@/services/api'
 import { fetchDashboardSummary } from '@/services/finpilot'
-import type { DashboardSummary } from '@/types/api'
+import type { DashboardSummary, Transaction } from '@/types/api'
 
 import './index.scss'
 
@@ -37,7 +37,6 @@ export default function HomePage() {
   })
 
   const goSpend = () => {
-    // 先给点击反馈，避免「点了没反应」的错觉；navigate 失败会 toast 原因
     Taro.showLoading({ title: '打开中', mask: true })
     Taro.navigateTo({
       url: '/pages/spend/nl/index',
@@ -59,6 +58,10 @@ export default function HomePage() {
     Taro.switchTab({ url: '/pages/ledger/index' })
   }
 
+  const goTxEdit = (tx: Transaction) => {
+    Taro.navigateTo({ url: `/pages/ledger/edit/index?id=${tx.id}` })
+  }
+
   if (loading && !summary) {
     return (
       <View className='page home'>
@@ -73,9 +76,9 @@ export default function HomePage() {
         <View className='card'>
           <Text className='section-title'>FinPilot</Text>
           <Text className='muted empty-hint'>首页加载失败，请确认后端已启动。</Text>
-          <Button className='primary-btn' onClick={load}>
+          <View className='primary-btn' onClick={load}>
             重试
-          </Button>
+          </View>
         </View>
       </View>
     )
@@ -97,7 +100,10 @@ export default function HomePage() {
             {summary?.zero_based_balanced ? '已平衡' : '未平衡'}
           </Text>
         ) : (
-          <Text className='zero-based warn' onClick={() => Taro.navigateTo({ url: '/pages/income/allocate/index' })}>
+          <Text
+            className='zero-based warn'
+            onClick={() => Taro.navigateTo({ url: '/pages/income/allocate/index' })}
+          >
             尚未登记本月收入，请先零基分仓
           </Text>
         )}
@@ -114,18 +120,13 @@ export default function HomePage() {
         )}
       </View>
 
-      <View
-        className='card cta'
-        hoverClass='cta-hover'
-        onClick={goSpend}
-      >
+      <View className='card cta' hoverClass='cta-hover' onClick={goSpend}>
         <Text className='cta-title'>用一句话记一笔消费</Text>
         <Text className='cta-hint'>「午饭沙县 18」</Text>
         <View
           className='primary-btn cta-btn'
           hoverClass='cta-btn-hover'
           onClick={(e) => {
-            // 阻止冒泡重复触发，同时保证点在按钮上必响应
             e.stopPropagation()
             goSpend()
           }}
@@ -142,7 +143,9 @@ export default function HomePage() {
           </Text>
         </View>
         {summary?.recent?.length ? (
-          summary.recent.map((tx) => <TxListItem key={tx.id} tx={tx} />)
+          summary.recent.map((tx) => (
+            <TxListItem key={tx.id} tx={tx} onClick={() => goTxEdit(tx)} />
+          ))
         ) : (
           <Text className='empty'>还没有消费记录</Text>
         )}

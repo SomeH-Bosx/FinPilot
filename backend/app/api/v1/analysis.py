@@ -29,7 +29,12 @@ async def refresh_analysis(
     payload: AnalysisRefreshRequest,
     db: DbDep,
     user_id: UserDep,
+    skip_llm: bool = True,
 ) -> dict:
     return await get_monthly_analysis(
-        db, user_id=user_id, month=payload.month, refresh=True
+        db,
+        user_id=user_id,
+        month=payload.month,
+        refresh=True,
+        skip_llm=skip_llm,
     )

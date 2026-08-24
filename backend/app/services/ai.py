@@ -14,16 +14,20 @@ from app.core.money import cents_to_yuan, yuan_to_cents
 from app.core.timeutil import default_reference_now, month_from_occurred
 from app.llm.factory import get_provider
 from app.llm.prompts.schemas import (
-    BUCKET_HINT,
-    EXPENSE_EXTRACT_SCHEMA,
     SPEND_APPROVAL_SCHEMA,
     SYSTEM_PROMPT,
+    expense_extract_schema_for,
 )
 from app.schemas.common import ExpenseExtractModel, SpendApprovalModel
 from app.services.approval import (
     decide_approval,
     template_reason,
     template_suggestion,
+)
+from app.services.bucket_catalog import (
+    build_bucket_hint,
+    keyword_map,
+    list_bucket_catalog,
 )
 from app.services.buckets import remaining_before_cents_for
 from app.services.heuristic_parse import heuristic_parse_expense
@@ -122,16 +126,25 @@ async def parse_expense(
     use_heuristic_only: bool = False,
 ) -> dict[str, Any]:
     ref = reference_now or default_reference_now()
+    kw_map = keyword_map(db)
+    labels = [b["label"] for b in list_bucket_catalog(db)]
     heuristic = _normalize_extract(
-        heuristic_parse_expense(text, reference_now=ref),
+        heuristic_parse_expense(
+            text,
+            reference_now=ref,
+            keyword_map=kw_map,
+            bucket_labels=labels,
+        ),
         raw_text=text,
     )
     extract: ExpenseExtractModel | None = None
     source = "heuristic"
 
     if not use_heuristic_only:
+        hint = build_bucket_hint(db)
+        schema = expense_extract_schema_for(list(kw_map.keys()))
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT + BUCKET_HINT},
+            {"role": "system", "content": SYSTEM_PROMPT + hint},
             {
                 "role": "user",
                 "content": f"reference_now: {ref}\nuser_text: {text}",
@@ -145,7 +158,7 @@ async def parse_expense(
                 user_id=user_id,
                 purpose="parse_expense",
                 messages=messages,
-                schema=EXPENSE_EXTRACT_SCHEMA,
+                schema=schema,
                 temperature=0.1,
                 attempts=attempts,
             )

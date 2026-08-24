@@ -1,9 +1,4 @@
-export type BucketCode =
-  | 'daily_food'
-  | 'entertainment'
-  | 'shopping'
-  | 'education'
-  | 'savings'
+export type BucketCode = string
 
 export type AccountCode = 'wechat' | 'alipay' | 'bank' | 'cash'
 
@@ -12,6 +7,18 @@ export type ApprovalStatus = 'approve' | 'warn' | 'reject'
 export interface EnumItem {
   code: string
   label: string
+  is_system?: boolean
+  is_active?: boolean
+}
+
+export interface BucketCatalogItem {
+  code: string
+  label: string
+  name_zh: string
+  sort_order: number
+  is_system: boolean
+  is_active: boolean
+  keywords: string[]
 }
 
 export interface BucketRow {
@@ -134,6 +141,19 @@ export interface IncomeCreatePayload {
   allocations: IncomeAllocation[]
 }
 
+export interface IncomeItem {
+  id: number
+  amount: number
+  currency: string
+  account?: AccountCode | null
+  account_label?: string | null
+  occurred_at: string
+  note?: string | null
+  allocations: IncomeAllocation[]
+  created_at: string
+  updated_at: string
+}
+
 export interface ApprovalCounts {
   approve: number
   warn: number
@@ -168,10 +188,19 @@ export interface MonthlyAnalysisAction {
   action_type: string
 }
 
+export interface RecommendedAllocation {
+  bucket: BucketCode
+  pct: number
+  amount_hint: number
+  spend_share_pct: number
+  rationale: string
+}
+
 export interface MonthlyAnalysis {
   summary: string
   bucket_tags: Array<{ bucket: BucketCode; tag: string }>
   actions: MonthlyAnalysisAction[]
+  recommended_allocations?: RecommendedAllocation[]
 }
 
 export interface MonthlyAnalysisResponse {

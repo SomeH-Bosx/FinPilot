@@ -5,20 +5,15 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 
-BucketCode = Literal[
-    "daily_food",
-    "entertainment",
-    "shopping",
-    "education",
-    "savings",
-]
+# Dynamic budget bucket codes validated against DB at write time.
+BucketCode = str
 AccountCode = Literal["wechat", "alipay", "bank", "cash"]
 ApprovalStatus = Literal["approve", "warn", "reject"]
 SourceCode = Literal["nl_ai", "manual", "seed"]
 
 
 class AllocationIn(BaseModel):
-    bucket: BucketCode
+    bucket: BucketCode = Field(min_length=1, max_length=32)
     amount: float = Field(ge=0)
 
 
@@ -49,7 +44,7 @@ class ParseExpenseRequest(BaseModel):
 
 class ApproveSpendRequest(BaseModel):
     amount: float = Field(gt=0)
-    bucket: BucketCode
+    bucket: BucketCode = Field(min_length=1, max_length=32)
     occurred_at: str
     merchant: str | None = None
     note: str | None = None
@@ -58,7 +53,7 @@ class ApproveSpendRequest(BaseModel):
 class TransactionCreate(BaseModel):
     amount: float = Field(gt=0)
     currency: Literal["CNY"] = "CNY"
-    bucket: BucketCode
+    bucket: BucketCode = Field(min_length=1, max_length=32)
     account: AccountCode
     merchant: str | None = None
     note: str | None = None
@@ -74,7 +69,7 @@ class TransactionCreate(BaseModel):
 
 class TransactionPatch(BaseModel):
     amount: float | None = Field(default=None, gt=0)
-    bucket: BucketCode | None = None
+    bucket: BucketCode | None = Field(default=None, min_length=1, max_length=32)
     account: AccountCode | None = None
     occurred_at: str | None = None
     merchant: str | None = None
@@ -119,10 +114,21 @@ class MonthlyBucketTag(BaseModel):
     tag: str = Field(max_length=16)
 
 
+class RecommendedAllocation(BaseModel):
+    bucket: BucketCode
+    pct: float = Field(ge=0, le=100)
+    amount_hint: float = Field(ge=0)
+    spend_share_pct: float = Field(ge=0, le=100)
+    rationale: str = Field(max_length=120)
+
+
 class MonthlyBudgetAnalysisModel(BaseModel):
     summary: str = Field(min_length=40, max_length=300)
-    bucket_tags: list[MonthlyBucketTag] = Field(min_length=1, max_length=5)
+    bucket_tags: list[MonthlyBucketTag] = Field(min_length=1, max_length=20)
     actions: list[MonthlyAnalysisAction] = Field(min_length=3, max_length=3)
+    recommended_allocations: list[RecommendedAllocation] = Field(
+        default_factory=list, max_length=20
+    )
 
 
 def ok(data: Any) -> dict[str, Any]:

@@ -7,6 +7,8 @@ export default defineAppConfig({
     'pages/spend/nl/index',
     'pages/income/allocate/index',
     'pages/ledger/edit/index',
+    'pages/buckets/edit/index',
+    'pages/analysis/detail/index',
   ],
   window: {
     backgroundTextStyle: 'light',

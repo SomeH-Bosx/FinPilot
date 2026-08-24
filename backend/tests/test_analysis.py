@@ -45,6 +45,10 @@ def test_monthly_analysis_with_template(client):
     assert data["stats"]["zero_based_balanced"] is True
     assert data["analysis"] is not None
     assert len(data["analysis"]["actions"]) == 3
+    assert data["analysis"].get("recommended_allocations")
+    assert abs(
+        sum(r["pct"] for r in data["analysis"]["recommended_allocations"]) - 100
+    ) < 0.05
 
 
 def test_template_analysis_summary_length():
@@ -59,9 +63,18 @@ def test_template_analysis_summary_length():
                 "spent": 2500.0,
                 "ratio": 0.83,
                 "status": "warn",
-            }
+            },
+            {
+                "bucket": "savings",
+                "label": "储蓄",
+                "limit": 7000.0,
+                "spent": 0.0,
+                "ratio": 0.0,
+                "status": "ok",
+            },
         ],
     }
     result = template_monthly_analysis(stats)
     assert len(result["summary"]) >= 40
     assert len(result["actions"]) == 3
+    assert result["recommended_allocations"]

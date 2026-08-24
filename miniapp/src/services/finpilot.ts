@@ -1,9 +1,11 @@
 import { request } from '@/services/api'
 import type {
+  BucketCatalogItem,
   BucketSnapshot,
   DashboardSummary,
   EnumItem,
   IncomeCreatePayload,
+  IncomeItem,
   MonthlyAnalysisResponse,
   ParseAndApproveResponse,
   Transaction,
@@ -13,6 +15,45 @@ import type {
 
 export function fetchEnums() {
   return request<{ buckets: EnumItem[]; accounts: EnumItem[] }>('/v1/meta/enums')
+}
+
+export function listBuckets(includeInactive = false) {
+  const q = includeInactive ? '?include_inactive=true' : ''
+  return request<{ items: BucketCatalogItem[] }>(`/v1/buckets${q}`)
+}
+
+export function createBucket(payload: {
+  name_zh: string
+  code?: string
+  sort_order?: number
+  keywords?: string[]
+}) {
+  return request<BucketCatalogItem>('/v1/buckets', {
+    method: 'POST',
+    data: payload,
+  })
+}
+
+export function updateBucket(
+  code: string,
+  payload: {
+    name_zh?: string
+    sort_order?: number
+    keywords?: string[]
+    is_active?: boolean
+  },
+) {
+  return request<BucketCatalogItem>(`/v1/buckets/${code}`, {
+    method: 'PATCH',
+    data: payload,
+  })
+}
+
+export function deleteBucket(code: string) {
+  return request<{ action: string; bucket: BucketCatalogItem }>(
+    `/v1/buckets/${code}`,
+    { method: 'DELETE' },
+  )
 }
 
 export function fetchDashboardSummary(month?: string) {
@@ -49,7 +90,6 @@ export function parseAndApprove(text: string, heuristic = false) {
     {
       method: 'POST',
       data: { text },
-      // WeChat hard-caps request timeout around 60s
       timeout: 55000,
     },
   )
@@ -92,16 +132,26 @@ export function updateTransaction(id: number, payload: TransactionPatchPayload) 
 }
 
 export function createIncome(payload: IncomeCreatePayload) {
-  return request<{ income: unknown; bucket_snapshot: BucketSnapshot }>(
+  return request<{ income: IncomeItem; bucket_snapshot: BucketSnapshot }>(
     '/v1/incomes',
     { method: 'POST', data: payload },
+  )
+}
+
+export function listIncomes(month: string) {
+  return request<{ items: IncomeItem[] }>(`/v1/incomes?month=${month}`)
+}
+
+export function updateIncome(id: number, payload: IncomeCreatePayload) {
+  return request<{ income: IncomeItem; bucket_snapshot: BucketSnapshot }>(
+    `/v1/incomes/${id}`,
+    { method: 'PUT', data: payload },
   )
 }
 
 export function fetchMonthlyAnalysis(month: string, refresh = false) {
   const params = new URLSearchParams({ month })
   if (refresh) params.set('refresh', 'true')
-  // Prefer template/cache path so WeChat does not hang on local Ollama
   params.set('skip_llm', 'true')
   return request<MonthlyAnalysisResponse>(`/v1/analysis/monthly?${params}`, {
     timeout: 15000,

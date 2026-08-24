@@ -2,21 +2,24 @@
   .hero {
     .title {
       display: block;
-      font-size: 40px;
+      font-size: 36px;
       font-weight: 700;
       margin-bottom: 8px;
+      line-height: 1.3;
     }
 
     .subtitle {
       display: block;
-      font-size: 26px;
+      font-size: 24px;
       color: #6b7280;
       margin-bottom: 12px;
+      line-height: 1.4;
     }
 
     .zero-based {
       display: block;
       font-size: 24px;
+      line-height: 1.4;
 
       &.ok {
         color: #16a34a;
@@ -39,14 +42,15 @@
 
     .cta-title {
       display: block;
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 600;
       margin-bottom: 8px;
+      line-height: 1.35;
     }
 
     .cta-hint {
       display: block;
-      font-size: 26px;
+      font-size: 24px;
       color: #9ca3af;
       margin-bottom: 8px;
     }

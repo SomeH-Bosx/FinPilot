@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from app.core.deps import require_active_bucket, require_account
 from app.core.errors import NotFoundError, ZeroBasedUnbalancedError
 from app.core.labels import invalidate_analysis_cache
 from app.core.money import cents_to_yuan, yuan_to_cents
@@ -19,6 +20,13 @@ def _validate_zero_based(amount_cents: int, allocations: list[dict]) -> None:
             "Allocation sum must equal income amount",
             delta=delta_yuan,
         )
+
+
+def _validate_allocation_buckets(db: sqlite3.Connection, payload: IncomeCreate) -> None:
+    if payload.account:
+        require_account(db, payload.account)
+    for a in payload.allocations:
+        require_active_bucket(db, a.bucket)
 
 
 def _row_to_income(db: sqlite3.Connection, income_id: int) -> dict[str, Any]:
@@ -65,6 +73,7 @@ def create_income(
     user_id: int,
     payload: IncomeCreate,
 ) -> dict[str, Any]:
+    _validate_allocation_buckets(db, payload)
     amount_cents = yuan_to_cents(payload.amount)
     allocs = [
         {
@@ -165,6 +174,7 @@ def update_income(
     if existing is None:
         raise NotFoundError(f"Income {income_id} not found")
 
+    _validate_allocation_buckets(db, payload)
     amount_cents = yuan_to_cents(payload.amount)
     merged: dict[str, int] = {}
     for a in payload.allocations:

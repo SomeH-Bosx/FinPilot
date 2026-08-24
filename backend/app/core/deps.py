@@ -40,6 +40,16 @@ def require_bucket(db: sqlite3.Connection, code: str) -> None:
         raise ValidationAppError(f"Unknown bucket: {code}")
 
 
+def require_active_bucket(db: sqlite3.Connection, code: str) -> None:
+    row = db.execute(
+        "SELECT is_active FROM budget_buckets WHERE code = ?", (code,)
+    ).fetchone()
+    if row is None:
+        raise ValidationAppError(f"Unknown bucket: {code}")
+    if not int(row["is_active"]):
+        raise ValidationAppError(f"Bucket is inactive: {code}")
+
+
 def require_account(db: sqlite3.Connection, code: str) -> None:
     row = db.execute("SELECT 1 FROM accounts WHERE code = ?", (code,)).fetchone()
     if row is None:

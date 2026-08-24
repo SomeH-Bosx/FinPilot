@@ -20,15 +20,33 @@ page {
 
 .section-title {
   display: block;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 600;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   color: #111827;
+  line-height: 1.35;
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+
+  .section-title {
+    margin-bottom: 0;
+  }
+}
+
+.link {
+  font-size: 24px;
+  color: #2f54eb;
 }
 
 .muted {
   color: #6b7280;
-  font-size: 24px;
+  font-size: 22px;
+  line-height: 1.45;
 }
 
 .primary-btn {
@@ -36,14 +54,13 @@ page {
   background: #2f54eb;
   color: #fff;
   border-radius: 16px;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 600;
   text-align: center;
-  padding: 20px 24px;
+  padding: 22px 24px;
   line-height: 1.4;
 }
 
-/* 微信原生 button 默认边框；若仍用 Button 组件需清掉 */
 button.primary-btn,
 button.ghost-btn {
   &::after {
@@ -57,7 +74,7 @@ button.ghost-btn {
   color: #374151;
   border: 1px solid #e5e7eb;
   border-radius: 16px;
-  font-size: 28px;
+  font-size: 26px;
   text-align: center;
   padding: 20px 24px;
   line-height: 1.4;
@@ -68,4 +85,5 @@ button.ghost-btn {
   padding: 48px 24px;
   color: #9ca3af;
   font-size: 26px;
+  line-height: 1.5;
 }

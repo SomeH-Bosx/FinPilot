@@ -12,7 +12,11 @@ interface Props {
 
 export default function TxListItem({ tx, onClick }: Props) {
   return (
-    <View className='tx-item' onClick={onClick}>
+    <View
+      className={`tx-item ${onClick ? 'clickable' : ''}`}
+      hoverClass={onClick ? 'tx-item-hover' : undefined}
+      onClick={onClick}
+    >
       <View className='left'>
         <View className='tags'>
           <Text className='tag bucket'>{tx.bucket_label}</Text>

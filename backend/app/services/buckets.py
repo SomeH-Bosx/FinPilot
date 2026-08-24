@@ -1,11 +1,22 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
 
-from app.core.labels import BUCKET_CODES, label_map
+from app.core.labels import invalidate_analysis_cache, label_map
 from app.core.money import cents_to_yuan
 from app.core.timeutil import month_bounds, month_from_occurred
+
+
+def _ordered_bucket_codes(db: sqlite3.Connection) -> list[str]:
+    """Active buckets first (by sort), then any inactive codes that appear in data later."""
+    rows = db.execute(
+        """
+        SELECT code FROM budget_buckets
+        WHERE is_active = 1
+        ORDER BY sort_order, code
+        """
+    ).fetchall()
+    return [str(r["code"]) for r in rows]
 
 
 def bucket_limits_cents(
@@ -27,9 +38,11 @@ def bucket_limits_cents(
         """,
         (user_id, start, end),
     ).fetchall()
-    limits = {code: 0 for code in BUCKET_CODES}
+    codes = _ordered_bucket_codes(db)
+    limits = {code: 0 for code in codes}
     for row in rows:
-        limits[str(row["bucket"])] = int(row["limit_cents"])
+        code = str(row["bucket"])
+        limits[code] = int(row["limit_cents"])
     return limits
 
 
@@ -52,9 +65,11 @@ def bucket_spent_cents(
         """,
         (user_id, start, end),
     ).fetchall()
-    spent = {code: 0 for code in BUCKET_CODES}
+    codes = _ordered_bucket_codes(db)
+    spent = {code: 0 for code in codes}
     for row in rows:
-        spent[str(row["bucket"])] = int(row["spent_cents"])
+        code = str(row["bucket"])
+        spent[code] = int(row["spent_cents"])
     return spent
 
 
@@ -108,10 +123,12 @@ def get_bucket_snapshot(
     income_total, allocated_total = income_totals_cents(
         db, user_id=user_id, month=month
     )
+    # Union of active codes + any with activity this month
+    codes = list(dict.fromkeys([*_ordered_bucket_codes(db), *limits.keys(), *spent.keys()]))
     buckets = []
-    for code in BUCKET_CODES:
-        lim = limits[code]
-        sp = spent[code]
+    for code in codes:
+        lim = limits.get(code, 0)
+        sp = spent.get(code, 0)
         remaining = lim - sp
         ratio = (sp / lim) if lim > 0 else 0.0
         buckets.append(
@@ -148,3 +165,14 @@ def remaining_before_cents_for(
     lim = limits.get(bucket, 0)
     sp = spent.get(bucket, 0)
     return lim, sp, lim - sp
+
+
+# Re-export for callers that imported invalidate from here historically
+__all__ = [
+    "bucket_limits_cents",
+    "bucket_spent_cents",
+    "get_bucket_snapshot",
+    "income_totals_cents",
+    "invalidate_analysis_cache",
+    "remaining_before_cents_for",
+]
