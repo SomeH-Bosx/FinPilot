@@ -16,7 +16,7 @@
 - 领域建模上拆分 **Budget Bucket（花钱权限）与 Account（支付通道）**，避免传统记账把「微信」当成预算分类。
 - 设计三项 LLM Structured Output（消费解析 / 审批文案 / 月度分析）+ Pydantic 校验与重试；**审批结论由规则引擎决定，模型只生成理由**，防止幻觉改写额度。
 - 采用 **「规则聚合算仓进度 + LLM 写分析」**；月度分析缓存并在收入/支出变更时失效。
-- 实现 LLM Provider Adapter（Ollama Qwen2.5 7B / DashScope / DeepSeek），统一 `complete_structured`，记录 latency / 成功态。
+- 实现 LLM Provider Adapter（Ollama Qwen / DashScope / DeepSeek），统一 `complete_structured` 接口；微信小程序 **wx.login + Bearer** 鉴权，储蓄仓**强制锁定**与可支配池审批。
 - 金额以 **分整数** 存储，零基用分校验平衡；seed/reset 与黄金句子集保障演示稳定。
 
 ### 偏后端 / AI 应用
@@ -79,7 +79,7 @@
 README Limitations 写明：
 
 - 非银行级账务；账户无真实余额同步  
-- 单用户/轻量演示向  
+- 单用户演示向（已接微信登录；开发可 `ALLOW_DEV_USER` 跳过）  
 - 审批建议与月度结论中的定性描述非审计结论  
 - MVP 固定五仓，交通等映射到约定仓  
 

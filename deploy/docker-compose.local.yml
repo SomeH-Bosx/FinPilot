@@ -1,0 +1,26 @@
+# Local dev: API only, no Caddy/domain. Usage:
+#   cd deploy && cp .env.local.example .env && docker compose -f docker-compose.local.yml up -d --build
+
+services:
+  api:
+    build:
+      context: ../backend
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_PATH: /data/finpilot.db
+      APP_ENV: development
+      ENABLE_DEMO_APIS: "true"
+      LLM_PROVIDER: ollama
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: qwen3.5:2b
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - finpilot-data:/data
+    restart: unless-stopped
+
+volumes:
+  finpilot-data:

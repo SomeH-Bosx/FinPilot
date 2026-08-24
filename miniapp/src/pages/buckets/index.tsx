@@ -3,7 +3,7 @@ import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 
 import BucketProgress from '@/components/BucketProgress'
-import TabPage from '@/components/TabPage'
+import AuthTabPage from '@/components/AuthTabPage'
 import { useTabRefresh } from '@/hooks/useTabRefresh'
 import { currentMonth, formatMoney } from '@/services/api'
 import { fetchBucketSnapshot } from '@/services/finpilot'
@@ -44,14 +44,14 @@ export default function BucketsPage() {
 
   if (loading && !snapshot) {
     return (
-      <TabPage className='page buckets'>
+      <AuthTabPage className='page buckets'>
         <Text className='muted'>加载中…</Text>
-      </TabPage>
+      </AuthTabPage>
     )
   }
 
   return (
-    <TabPage className='page buckets'>
+    <AuthTabPage className='page buckets'>
       <View className='card summary'>
         <Text className='section-title'>预算仓 · {snapshot?.month || currentMonth()}</Text>
         <Text className='line'>本月收入合计 {formatMoney(snapshot?.income_total || 0)}</Text>
@@ -72,6 +72,6 @@ export default function BucketsPage() {
           <BucketProgress key={b.bucket} bucket={b} />
         ))}
       </View>
-    </TabPage>
+    </AuthTabPage>
   )
 }

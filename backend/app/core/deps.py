@@ -42,6 +42,9 @@ def _resolve_user_id(
                 raise UnauthorizedError("User not found")
             return user_id
 
+    if settings.wechat_app_id and settings.wechat_app_secret:
+        raise UnauthorizedError("Login required")
+
     if settings.app_env != "production":
         user_id = x_user_id if x_user_id is not None else 1
         row = db.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()

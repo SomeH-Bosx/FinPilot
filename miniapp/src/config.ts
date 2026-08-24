@@ -3,6 +3,11 @@ export const API_BASE =
     ? TARO_APP_API_BASE
     : 'http://127.0.0.1:8000'
 
+/** When true, skip wx.login and use X-User-Id (simulator-only escape hatch). */
+export const ALLOW_DEV_USER =
+  typeof TARO_APP_ALLOW_DEV_USER !== 'undefined' &&
+  TARO_APP_ALLOW_DEV_USER === 'true'
+
 export const USER_ID = 1
 
 export const BUCKET_COLORS: Record<string, string> = {

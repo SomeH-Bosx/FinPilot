@@ -88,6 +88,7 @@ def aggregate_monthly_stats(
         "allocated_total": cents_to_yuan(allocated_total),
         "zero_based_balanced": income_total == allocated_total,
         "expense_total": cents_to_yuan(expense_total_cents),
+        "savings_pool": snapshot.get("savings_pool"),
         "buckets": buckets,
         "approval_counts": counts,
         "top_expenses": top_expenses,
@@ -223,13 +224,16 @@ def template_monthly_analysis(stats: dict) -> dict:
         summary_parts.append("各仓整体可控，可按推荐微调比例。")
 
     bucket_tags = []
+    savings_tapped = bool((stats.get("savings_pool") or {}).get("savings_tapped"))
     for b in stats["buckets"]:
         if b["status"] == "over":
             tag = "超支"
         elif b["status"] == "warn":
             tag = "预警"
-        elif b["bucket"] == "savings" and b["spent"] == 0:
-            tag = "未挪用"
+        elif b["bucket"] == "savings" and savings_tapped:
+            tag = "已动用储蓄"
+        elif b["bucket"] == "savings":
+            tag = "强制锁定"
         else:
             tag = "正常"
         bucket_tags.append({"bucket": b["bucket"], "tag": tag})

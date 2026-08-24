@@ -1,7 +1,8 @@
 import Taro from '@tarojs/taro'
 
-import { API_BASE, USER_ID } from '@/config'
+import { ALLOW_DEV_USER, API_BASE, USER_ID } from '@/config'
 import { getAuthToken, relogin } from '@/services/auth'
+import { waitForAuthReady } from '@/services/authSession'
 
 interface RequestOptions {
   method?: keyof Taro.request.Method
@@ -37,6 +38,10 @@ export async function request<T>(
 ): Promise<T> {
   const { method = 'GET', data, header, timeout = 10000 } = options
 
+  if (!ALLOW_DEV_USER) {
+    await waitForAuthReady()
+  }
+
   const buildHeaders = (): Record<string, string> => {
     const token = getAuthToken()
     const base: Record<string, string> = {
@@ -45,8 +50,10 @@ export async function request<T>(
     }
     if (token) {
       base.Authorization = `Bearer ${token}`
-    } else {
+    } else if (ALLOW_DEV_USER) {
       base['X-User-Id'] = String(USER_ID)
+    } else {
+      throw new ApiError('请先完成微信登录', 'LOGIN_REQUIRED')
     }
     return base
   }

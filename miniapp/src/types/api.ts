@@ -31,11 +31,22 @@ export interface BucketRow {
   status: string
 }
 
+export interface SavingsPool {
+  savings_locked: number
+  disposable_total: number
+  disposable_spent: number
+  disposable_remaining: number
+  savings_tapped: boolean
+  savings_tapped_amount: number
+  savings_spent: number
+}
+
 export interface BucketSnapshot {
   month: string
   income_total: number
   allocated_total: number
   zero_based_balanced: boolean
+  savings_pool?: SavingsPool | null
   buckets: BucketRow[]
 }
 
@@ -44,6 +55,7 @@ export interface DashboardSummary {
   zero_based_balanced: boolean
   income_total: number
   expense_total: number
+  savings_pool?: SavingsPool | null
   buckets: BucketRow[]
   recent: Transaction[]
 }
@@ -175,6 +187,7 @@ export interface MonthlyStats {
   allocated_total: number
   zero_based_balanced: boolean
   expense_total: number
+  savings_pool?: SavingsPool | null
   buckets: MonthlyStatsBucket[]
   approval_counts: ApprovalCounts
   top_expenses: Array<{ bucket: string; merchant: string; amount: number }>

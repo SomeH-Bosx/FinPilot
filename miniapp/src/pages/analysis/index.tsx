@@ -3,7 +3,7 @@ import { Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 
 import DonutChart, { donutColors } from '@/components/DonutChart'
-import TabPage from '@/components/TabPage'
+import AuthTabPage from '@/components/AuthTabPage'
 import { useTabRefresh } from '@/hooks/useTabRefresh'
 import { currentMonth, formatMoney } from '@/services/api'
 import { fetchMonthlyAnalysis, refreshMonthlyAnalysis } from '@/services/finpilot'
@@ -12,13 +12,24 @@ import type { MonthlyAnalysisResponse, MonthlyStats } from '@/types/api'
 import './index.scss'
 
 function remainingBudget(stats: MonthlyStats) {
+  const pool = stats.savings_pool
+  if (pool && pool.disposable_total > 0) {
+    return pool.disposable_remaining
+  }
   return stats.buckets.reduce((sum, b) => sum + (b.limit - b.spent), 0)
 }
 
-function savingsSpendRate(stats: MonthlyStats) {
+function savingsMobilizedLabel(stats: MonthlyStats) {
+  const pool = stats.savings_pool
+  if (pool?.savings_tapped) {
+    return formatMoney(pool.savings_tapped_amount)
+  }
+  if (pool && pool.savings_locked > 0) {
+    return '未动用'
+  }
   const sav = stats.buckets.find((b) => b.bucket === 'savings')
-  if (!sav || sav.limit <= 0) return null
-  return Math.round(sav.ratio * 100)
+  if (!sav || sav.limit <= 0) return '—'
+  return sav.spent > 0 ? formatMoney(sav.spent) : '未动用'
 }
 
 export default function AnalysisPage() {
@@ -101,15 +112,15 @@ export default function AnalysisPage() {
 
   if (loading && !data) {
     return (
-      <TabPage className='page analysis'>
+      <AuthTabPage className='page analysis'>
         <Text className='muted'>加载中…</Text>
-      </TabPage>
+      </AuthTabPage>
     )
   }
 
   if (!data && loadError) {
     return (
-      <TabPage className='page analysis'>
+      <AuthTabPage className='page analysis'>
         <View className='card'>
           <Text className='section-title'>月度预算分析</Text>
           <Text className='muted empty-hint'>
@@ -119,13 +130,13 @@ export default function AnalysisPage() {
             重试
           </View>
         </View>
-      </TabPage>
+      </AuthTabPage>
     )
   }
 
   if (data?.empty_state === 'no_income') {
     return (
-      <TabPage className='page analysis'>
+      <AuthTabPage className='page analysis'>
         <View className='card'>
           <Text className='section-title'>月度预算分析</Text>
           <Text className='muted empty-hint'>
@@ -135,7 +146,7 @@ export default function AnalysisPage() {
             去登记收入并分仓
           </View>
         </View>
-      </TabPage>
+      </AuthTabPage>
     )
   }
 
@@ -143,14 +154,14 @@ export default function AnalysisPage() {
 
   const stats = data.stats
   const remaining = remainingBudget(stats)
-  const savRate = savingsSpendRate(stats)
+  const savingsLabel = savingsMobilizedLabel(stats)
   const counts = stats.approval_counts
   const recoMap = Object.fromEntries(
     (data.analysis?.recommended_allocations || []).map((r) => [r.bucket, r]),
   )
 
   return (
-    <TabPage className='page analysis'>
+    <AuthTabPage className='page analysis'>
       <View className='card dashboard'>
         <Text className='section-title'>数据看板 · {data.month}</Text>
         <View className='kpi-row' key={animTick}>
@@ -163,12 +174,12 @@ export default function AnalysisPage() {
             <Text className='kpi-value'>{formatMoney(stats.expense_total)}</Text>
           </View>
           <View className='kpi kpi-animate kpi-animate-3'>
-            <Text className='kpi-label'>仓剩余</Text>
+            <Text className='kpi-label'>{stats.savings_pool ? '可支配剩余' : '仓剩余'}</Text>
             <Text className='kpi-value'>{formatMoney(remaining)}</Text>
           </View>
           <View className='kpi kpi-animate kpi-animate-4'>
             <Text className='kpi-label'>储蓄动用</Text>
-            <Text className='kpi-value'>{savRate == null ? '—' : `${savRate}%`}</Text>
+            <Text className='kpi-value'>{savingsLabel}</Text>
           </View>
         </View>
 
@@ -286,6 +297,6 @@ export default function AnalysisPage() {
             ? '规则模板文案'
             : `模型 · ${data.meta?.provider}/${data.meta?.model}`}
       </Text>
-    </TabPage>
+    </AuthTabPage>
   )
 }

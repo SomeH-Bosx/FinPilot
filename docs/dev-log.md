@@ -15,6 +15,8 @@
 | Day4 分仓+分析 | 完成 | 零基分仓 UI、月度分析 API + 分析页三结论 |
 | Day5 演示 | 完成 | seed/reset、根 README、90s 脚本、简历量化 |
 | Post-Day5 增强 | 完成 | 动态仓 CRUD、分仓百分比/可改、分析看板与推荐 |
+| 微信登录 + 移动 UX | 完成 | wx.login Bearer、Tab 刷新/自定义导航、真机联调路径 |
+| 体验版部署 | 暂缓 | `deploy/` 与文档已就绪；域名/云服务器暂不购买 |
 
 ---
 
@@ -189,9 +191,42 @@ curl.exe "http://127.0.0.1:8000/v1/analysis/monthly?month=2026-08&refresh=true&s
 
 ---
 
+## 微信登录 + 移动端 UX + 部署文档
+
+**做了什么**
+
+- **微信登录（后端）**：`POST /v1/auth/wechat`（code → openid → user）；HMAC Bearer token（`auth_token.py`）；生产 `APP_ENV=production` 强制鉴权，开发仍可用 `X-User-Id`。
+- **微信登录（小程序）**：`ensureLogin()` + `LoginGate`；默认 `TARO_APP_ALLOW_DEV_USER=false` 禁止 X-User-Id 静默 bypass；后端配 AppSecret 后拒绝无 Bearer 请求。
+- **储蓄强制锁定**：`savings_pool.py` — 可支配=收入−储蓄；`收入−总支出<储蓄分仓` 判定动用储蓄；非储蓄审批 `min(仓剩余, 可支配剩余)`。
+- **移动端 UX**：首页记一笔后「最近 3 笔」刷新（`useTabRefresh` + `emitDataChanged`）；AI 解析失败补 merchant/note 手工字段；全局字号缩小；Tab 页下拉刷新；分析页 donut/KPI 动画；流水显示 HH:mm；首页布局调整。
+- **Tab 图标 / 导航**：`gen_tab_icons.py` 从 `picture/` 生成真实图标（不再覆盖为色块）；`predev:weapp` 触发；`AppNavBar` + `TabPage` 自定义顶栏。
+- **部署资产**：`deploy/`（Docker Compose + Caddy + `.env.production.example`）；`docs/deploy-experience.md`（Oracle / 腾讯云香港路径、体验版清单）；`prod.ts` → `https://api.somehboxs.top`。
+- **决策**：Oracle 注册需国外/双币卡验证 → 暂放弃购买域名与上云；本地 + 局域网真机调试继续。
+
+**遇到的问题**
+
+| 问题 | 处理 |
+|------|------|
+| 真机未触发登录 | api.ts 无 token 时降级 X-User-Id → 默认 REQUIRE_LOGIN + LoginGate |
+| dev.ts URL 空格 | 导致小程序请求失败而浏览器正常 |
+| Tab 图标变 40×40 色块 | `prebuild` 误跑占位脚本 → 改 `predev:weapp` + 保护已有图标 |
+| Oracle 绑卡失败 | 无国外卡 → 部署暂缓；文档保留腾讯云香港备选 |
+| TS 6 报红 tsconfig | monorepo 根无 `node_modules/typescript` → `.vscode/settings.json` 指 `miniapp/` |
+
+**验收复查**
+
+```text
+cd backend && pytest -q                                    # 32 passed
+# 真机登录：backend/.env 填 WECHAT_APP_SECRET → 真机调试先见 LoginGate → 成功后进首页
+# 模拟器免登录：dev.ts 设 TARO_APP_ALLOW_DEV_USER: "true"
+```
+
+---
+
 ## 后续提醒（可选）
 
 - 自行录制 2–3 分钟演示视频并挂到作品集  
-- 微信正式登录、收入多笔编辑、账户真实余额  
+- 体验版上云（域名 + 香港轻量 / Oracle）— **当前暂缓**  
+- 收入多笔编辑、账户真实余额
 
 **不可破底线**：零基平衡校验、仓/账户分离、审批 status 由规则决定、金额用分整数存储。

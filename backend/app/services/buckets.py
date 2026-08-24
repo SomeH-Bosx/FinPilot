@@ -5,6 +5,11 @@ import sqlite3
 from app.core.labels import invalidate_analysis_cache, label_map
 from app.core.money import cents_to_yuan
 from app.core.timeutil import month_bounds, month_from_occurred
+from app.services.savings_pool import (
+    compute_savings_pool,
+    effective_remaining_before_cents,
+    savings_pool_to_api,
+)
 
 
 def _ordered_bucket_codes(db: sqlite3.Connection) -> list[str]:
@@ -123,6 +128,14 @@ def get_bucket_snapshot(
     income_total, allocated_total = income_totals_cents(
         db, user_id=user_id, month=month
     )
+    savings_pool = savings_pool_to_api(
+        compute_savings_pool(
+            income_cents=income_total,
+            savings_locked_cents=int(limits.get("savings", 0)),
+            expense_total_cents=sum(int(v) for v in spent.values()),
+            savings_spent_cents=int(spent.get("savings", 0)),
+        )
+    )
     # Union of active codes + any with activity this month
     codes = list(dict.fromkeys([*_ordered_bucket_codes(db), *limits.keys(), *spent.keys()]))
     buckets = []
@@ -131,6 +144,9 @@ def get_bucket_snapshot(
         sp = spent.get(code, 0)
         remaining = lim - sp
         ratio = (sp / lim) if lim > 0 else 0.0
+        status = _bucket_status(lim, sp)
+        if code == "savings" and savings_pool["savings_tapped"]:
+            status = "warn" if status == "ok" else status
         buckets.append(
             {
                 "bucket": code,
@@ -139,7 +155,7 @@ def get_bucket_snapshot(
                 "spent": cents_to_yuan(sp),
                 "remaining": cents_to_yuan(remaining),
                 "ratio": round(ratio, 3),
-                "status": _bucket_status(lim, sp),
+                "status": status,
             }
         )
     return {
@@ -147,6 +163,7 @@ def get_bucket_snapshot(
         "income_total": cents_to_yuan(income_total),
         "allocated_total": cents_to_yuan(allocated_total),
         "zero_based_balanced": income_total == allocated_total,
+        "savings_pool": savings_pool,
         "buckets": buckets,
     }
 
@@ -164,7 +181,21 @@ def remaining_before_cents_for(
     spent = bucket_spent_cents(db, user_id=user_id, month=month)
     lim = limits.get(bucket, 0)
     sp = spent.get(bucket, 0)
-    return lim, sp, lim - sp
+    income_cents, _ = income_totals_cents(db, user_id=user_id, month=month)
+    expense_total_cents = sum(int(v) for v in spent.values())
+    pool = compute_savings_pool(
+        income_cents=income_cents,
+        savings_locked_cents=int(limits.get("savings", 0)),
+        expense_total_cents=expense_total_cents,
+        savings_spent_cents=int(spent.get("savings", 0)),
+    )
+    remaining = effective_remaining_before_cents(
+        bucket=bucket,
+        bucket_limit_cents=lim,
+        bucket_spent_cents=sp,
+        pool=pool,
+    )
+    return lim, sp, remaining
 
 
 # Re-export for callers that imported invalidate from here historically

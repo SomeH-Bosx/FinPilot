@@ -3,7 +3,7 @@ import { Picker, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 
 import TxListItem from '@/components/TxListItem'
-import TabPage from '@/components/TabPage'
+import AuthTabPage from '@/components/AuthTabPage'
 import { emitDataChanged, useTabRefresh } from '@/hooks/useTabRefresh'
 import { currentMonth, formatDayHeader, formatMoney } from '@/services/api'
 import { deleteTransaction, fetchEnums, fetchTransactions } from '@/services/finpilot'
@@ -193,14 +193,14 @@ export default function LedgerPage() {
 
   if (loading && !items.length) {
     return (
-      <TabPage className='page ledger'>
+      <AuthTabPage className='page ledger'>
         <Text className='muted'>加载中…</Text>
-      </TabPage>
+      </AuthTabPage>
     )
   }
 
   return (
-    <TabPage className='page ledger'>
+    <AuthTabPage className='page ledger'>
       <View className='card head'>
         <Text className='section-title'>流水 · {dateRangeLabel}</Text>
         <Text className='muted'>筛选后支出 {formatMoney(total)}</Text>
@@ -293,6 +293,6 @@ export default function LedgerPage() {
           <Text className='empty'>该条件下暂无流水</Text>
         </View>
       )}
-    </TabPage>
+    </AuthTabPage>
   )
 }

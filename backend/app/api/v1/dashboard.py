@@ -41,6 +41,7 @@ def dashboard_summary(db: DbDep, user_id: UserDep, month: str | None = None) -> 
         "zero_based_balanced": snapshot["zero_based_balanced"],
         "income_total": snapshot["income_total"],
         "expense_total": cents_to_yuan(int(expense_total)),
+        "savings_pool": snapshot.get("savings_pool"),
         "buckets": snapshot["buckets"],
         "recent": [row_to_transaction(db, r) for r in recent_rows],
     }

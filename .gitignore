@@ -22,3 +22,6 @@ miniapp/.swc/
 
 # OS
 .DS_Store
+
+# VSCode
+.vscode/

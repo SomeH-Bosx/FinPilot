@@ -1,17 +1,17 @@
 import { PropsWithChildren } from 'react'
 import { useLaunch } from '@tarojs/taro'
 
-import { ensureLogin } from '@/services/auth'
 import { fetchEnums } from '@/services/finpilot'
+import { runAuthBoot } from '@/services/authSession'
 
 import './app.scss'
 
 function App({ children }: PropsWithChildren) {
   useLaunch(() => {
-    ensureLogin()
+    void runAuthBoot()
       .then(() => fetchEnums())
       .catch(() => {
-        // pages will surface errors; login retried on next API 401
+        /* tab pages show LoginGate via useAuthGate */
       })
   })
 
