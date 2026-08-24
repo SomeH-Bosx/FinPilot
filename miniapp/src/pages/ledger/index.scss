@@ -5,6 +5,30 @@
     }
   }
 
+  .filters {
+    .filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    .filter-label {
+      font-size: 26px;
+      color: #374151;
+    }
+
+    .filter-picker {
+      font-size: 26px;
+      color: #2f54eb;
+      padding: 8px 0;
+    }
+  }
+
   .group-head {
     display: flex;
     justify-content: space-between;

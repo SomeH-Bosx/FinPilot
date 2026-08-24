@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 import time
@@ -7,6 +8,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from app.core.config import get_settings
 from app.core.errors import AiParseFailedError, LlmUnavailableError
 from app.core.money import cents_to_yuan, yuan_to_cents
 from app.core.timeutil import default_reference_now, month_from_occurred
@@ -26,6 +28,9 @@ from app.services.approval import (
 from app.services.buckets import remaining_before_cents_for
 from app.services.heuristic_parse import heuristic_parse_expense
 from app.services.llm_log import log_llm_call
+
+# WeChat wx.request hard-caps around 60s; keep LLM under that with margin.
+_OLLAMA_PARSE_TIMEOUT_S = 45.0
 
 
 def _normalize_extract(
@@ -47,6 +52,14 @@ def _normalize_extract(
     return ExpenseExtractModel.model_validate(data)
 
 
+def _extract_usable(model: ExpenseExtractModel) -> bool:
+    if model.intent == "income":
+        return model.amount is not None
+    if model.intent != "expense":
+        return False
+    return model.amount is not None and model.bucket is not None
+
+
 async def _llm_structured(
     db: sqlite3.Connection,
     *,
@@ -55,11 +68,12 @@ async def _llm_structured(
     messages: list[dict[str, Any]],
     schema: dict,
     temperature: float,
+    attempts: int = 2,
 ) -> dict[str, Any]:
     provider = get_provider()
     started = time.perf_counter()
     last_error: Exception | None = None
-    for _ in range(2):
+    for _ in range(attempts):
         try:
             result = await provider.complete_structured(
                 purpose=purpose,
@@ -108,6 +122,10 @@ async def parse_expense(
     use_heuristic_only: bool = False,
 ) -> dict[str, Any]:
     ref = reference_now or default_reference_now()
+    heuristic = _normalize_extract(
+        heuristic_parse_expense(text, reference_now=ref),
+        raw_text=text,
+    )
     extract: ExpenseExtractModel | None = None
     source = "heuristic"
 
@@ -119,28 +137,36 @@ async def parse_expense(
                 "content": f"reference_now: {ref}\nuser_text: {text}",
             },
         ]
+        provider_name = get_settings().llm_provider
+        attempts = 1 if provider_name == "ollama" else 2
         try:
-            raw = await _llm_structured(
+            coro = _llm_structured(
                 db,
                 user_id=user_id,
                 purpose="parse_expense",
                 messages=messages,
                 schema=EXPENSE_EXTRACT_SCHEMA,
                 temperature=0.1,
+                attempts=attempts,
             )
+            if provider_name == "ollama":
+                raw = await asyncio.wait_for(coro, timeout=_OLLAMA_PARSE_TIMEOUT_S)
+            else:
+                raw = await coro
             extract = _normalize_extract(
                 ExpenseExtractModel.model_validate(raw),
                 raw_text=text,
             )
             source = "llm"
+            # Small local models often return null amount/bucket; prefer usable heuristic.
+            if not _extract_usable(extract) and _extract_usable(heuristic):
+                extract = heuristic
+                source = "heuristic_fallback"
         except Exception:  # noqa: BLE001 — fallback
             extract = None
 
     if extract is None:
-        extract = _normalize_extract(
-            heuristic_parse_expense(text, reference_now=ref),
-            raw_text=text,
-        )
+        extract = heuristic
         source = "heuristic"
 
     if extract.intent == "income":
@@ -301,6 +327,8 @@ async def parse_and_approve(
     p = parsed["parse"]
     if p.get("needs_clarification") or p.get("amount") is None or p.get("bucket") is None:
         return parsed
+    # Local Ollama is slow; keep rule-based status and use template reason/suggestion.
+    skip_approval_llm = use_heuristic_only or get_settings().llm_provider == "ollama"
     approval = await approve_spend(
         db,
         user_id=user_id,
@@ -309,7 +337,7 @@ async def parse_and_approve(
         occurred_at=str(p["occurred_at"]),
         merchant=p.get("merchant"),
         note=p.get("note"),
-        skip_llm=use_heuristic_only,
+        skip_llm=skip_approval_llm,
     )
     parsed["approval"] = approval
     return parsed

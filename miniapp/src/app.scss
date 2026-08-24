@@ -38,6 +38,17 @@ page {
   border-radius: 16px;
   font-size: 30px;
   font-weight: 600;
+  text-align: center;
+  padding: 20px 24px;
+  line-height: 1.4;
+}
+
+/* 微信原生 button 默认边框；若仍用 Button 组件需清掉 */
+button.primary-btn,
+button.ghost-btn {
+  &::after {
+    border: none;
+  }
 }
 
 .ghost-btn {

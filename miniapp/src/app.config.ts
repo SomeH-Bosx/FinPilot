@@ -6,6 +6,7 @@ export default defineAppConfig({
     'pages/analysis/index',
     'pages/spend/nl/index',
     'pages/income/allocate/index',
+    'pages/ledger/edit/index',
   ],
   window: {
     backgroundTextStyle: 'light',
@@ -13,6 +14,12 @@ export default defineAppConfig({
     navigationBarTitleText: 'FinPilot',
     navigationBarTextStyle: 'black',
     backgroundColor: '#f5f7fb',
+  },
+  networkTimeout: {
+    request: 60000,
+    connectSocket: 60000,
+    uploadFile: 60000,
+    downloadFile: 60000,
   },
   tabBar: {
     color: '#9ca3af',

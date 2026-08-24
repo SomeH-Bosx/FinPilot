@@ -12,6 +12,9 @@ _AMOUNT_RE = re.compile(
 
 
 def _extract_amount(text: str) -> float | None:
+    per_capita = re.search(r"人均\s*(\d+(?:\.\d{1,2})?)", text)
+    if per_capita:
+        return float(per_capita.group(1))
     m = _AMOUNT_RE.search(text)
     if not m:
         return None
@@ -55,6 +58,7 @@ def _extract_bucket(text: str) -> str | None:
             "滴滴",
             "打车",
             "公交",
+            "买菜",
         )
     ):
         return "daily_food"
@@ -93,14 +97,15 @@ def heuristic_parse_expense(
     ref = parse_dt(reference_now)
     stripped = text.strip()
 
-    if any(k in stripped for k in ("工资", "发薪", "收入", "发了")):
+    if any(k in stripped for k in ("工资", "发薪", "收入", "发了", "到账")):
         amount = _extract_amount(stripped)
+        account = _extract_account(stripped)
         return ExpenseExtractModel(
             intent="income",
             amount=amount,
             currency="CNY",
             bucket=None,
-            account=None,
+            account=account,  # type: ignore[arg-type]
             merchant=None,
             note=None,
             occurred_at=ref.astimezone(CN_TZ).replace(microsecond=0).isoformat(),

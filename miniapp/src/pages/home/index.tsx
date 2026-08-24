@@ -37,7 +37,22 @@ export default function HomePage() {
   })
 
   const goSpend = () => {
-    Taro.navigateTo({ url: '/pages/spend/nl/index' })
+    // 先给点击反馈，避免「点了没反应」的错觉；navigate 失败会 toast 原因
+    Taro.showLoading({ title: '打开中', mask: true })
+    Taro.navigateTo({
+      url: '/pages/spend/nl/index',
+      complete: () => {
+        Taro.hideLoading()
+      },
+      fail: (err) => {
+        const msg = (err && err.errMsg) || '无法打开记账页'
+        Taro.showModal({
+          title: '无法打开记账页',
+          content: msg,
+          showCancel: false,
+        })
+      },
+    })
   }
 
   const goLedger = () => {
@@ -99,12 +114,24 @@ export default function HomePage() {
         )}
       </View>
 
-      <View className='card cta'>
+      <View
+        className='card cta'
+        hoverClass='cta-hover'
+        onClick={goSpend}
+      >
         <Text className='cta-title'>用一句话记一笔消费</Text>
         <Text className='cta-hint'>「午饭沙县 18」</Text>
-        <Button className='primary-btn' onClick={goSpend}>
+        <View
+          className='primary-btn cta-btn'
+          hoverClass='cta-btn-hover'
+          onClick={(e) => {
+            // 阻止冒泡重复触发，同时保证点在按钮上必响应
+            e.stopPropagation()
+            goSpend()
+          }}
+        >
           开始记账
-        </Button>
+        </View>
       </View>
 
       <View className='card'>

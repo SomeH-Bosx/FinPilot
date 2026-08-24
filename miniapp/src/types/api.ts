@@ -111,6 +111,15 @@ export interface TransactionListResponse {
   summary: { expense_total: number }
 }
 
+export interface TransactionPatchPayload {
+  amount?: number
+  bucket?: BucketCode
+  account?: AccountCode
+  occurred_at?: string
+  merchant?: string | null
+  note?: string | null
+}
+
 export interface IncomeAllocation {
   bucket: BucketCode
   amount: number

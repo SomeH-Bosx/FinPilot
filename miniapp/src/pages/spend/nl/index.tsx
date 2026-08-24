@@ -67,15 +67,20 @@ export default function SpendNlPage() {
   const selectedAccount =
     parse?.account || accountCodes[manualAccountIdx] || 'wechat'
 
-  const onParse = async () => {
+  const onParse = async (heuristic = false) => {
     if (!text.trim()) {
       Taro.showToast({ title: '请输入消费描述', icon: 'none' })
       return
     }
     setLoading(true)
+    Taro.showLoading({
+      title: heuristic ? '规则解析中…' : 'AI 解析中（约数十秒）',
+      mask: true,
+    })
     try {
-      const res = await parseAndApprove(text.trim())
+      const res = await parseAndApprove(text.trim(), heuristic)
       if (res.route === 'income') {
+        Taro.hideLoading()
         Taro.showModal({
           title: '检测到收入',
           content: res.message || '请前往预算仓进行零基分仓',
@@ -88,6 +93,7 @@ export default function SpendNlPage() {
         throw new Error('解析失败')
       }
       if (res.parse.needs_clarification) {
+        Taro.hideLoading()
         Taro.showModal({
           title: '需要补充信息',
           content: res.parse.clarify_question || '请补充金额或预算仓',
@@ -106,6 +112,7 @@ export default function SpendNlPage() {
       Taro.showToast({ title: '解析失败，请手工填写', icon: 'none' })
       setStep('manual')
     } finally {
+      Taro.hideLoading()
       setLoading(false)
     }
   }
@@ -238,8 +245,11 @@ export default function SpendNlPage() {
             onInput={(e) => setText(e.detail.value)}
           />
           <Text className='hint muted'>试试：今天滴滴 23 / 买书 59</Text>
-          <Button className='primary-btn' loading={loading} onClick={onParse}>
-            解析并审批
+          <Button className='primary-btn' loading={loading} onClick={() => onParse(false)}>
+            AI 解析并审批
+          </Button>
+          <Button className='ghost-btn' loading={loading} onClick={() => onParse(true)}>
+            快速规则解析（不调 LLM）
           </Button>
         </View>
       </View>

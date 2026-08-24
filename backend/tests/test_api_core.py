@@ -126,3 +126,59 @@ def test_reject_without_override(client):
     )
     assert resp.status_code == 400
     assert resp.json()["error"]["code"] == "SPEND_REJECTED"
+
+
+def test_list_filter_and_patch_transaction(client):
+    assert (
+        client.post(
+            "/v1/incomes",
+            json=_balanced_income(),
+            headers={"X-User-Id": "1"},
+        ).status_code
+        == 201
+    )
+    created = client.post(
+        "/v1/transactions",
+        json={
+            "amount": 18.0,
+            "bucket": "daily_food",
+            "account": "wechat",
+            "merchant": "沙县",
+            "occurred_at": "2026-08-10T12:00:00+08:00",
+            "source": "manual",
+            "override": False,
+        },
+        headers={"X-User-Id": "1"},
+    )
+    assert created.status_code == 201, created.text
+    tx_id = created.json()["transaction"]["id"]
+
+    filtered = client.get(
+        "/v1/transactions",
+        params={
+            "bucket": "daily_food",
+            "account": "wechat",
+            "date_from": "2026-08-01T00:00:00+08:00",
+            "date_to": "2026-09-01T00:00:00+08:00",
+        },
+        headers={"X-User-Id": "1"},
+    )
+    assert filtered.status_code == 200
+    body = filtered.json()
+    assert body["summary"]["expense_total"] == 18.0
+    assert len(body["items"]) == 1
+
+    patched = client.patch(
+        f"/v1/transactions/{tx_id}",
+        json={
+            "amount": 20.0,
+            "merchant": "沙县升级",
+            "note": "加鸡腿",
+        },
+        headers={"X-User-Id": "1"},
+    )
+    assert patched.status_code == 200, patched.text
+    tx = patched.json()
+    assert tx["amount"] == 20.0
+    assert tx["merchant"] == "沙县升级"
+    assert tx["note"] == "加鸡腿"

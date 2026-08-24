@@ -6,6 +6,8 @@ interface RequestOptions {
   method?: keyof Taro.request.Method
   data?: Record<string, unknown> | unknown
   header?: Record<string, string>
+  /** ms; default 10s. AI/Ollama calls should use ~120s. */
+  timeout?: number
 }
 
 interface ApiErrorBody {
@@ -32,12 +34,12 @@ export async function request<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', data, header } = options
+  const { method = 'GET', data, header, timeout = 10000 } = options
   const res = await Taro.request<T & ApiErrorBody>({
     url: `${API_BASE}${path}`,
     method,
     data,
-    timeout: 10000,
+    timeout,
     header: {
       'Content-Type': 'application/json',
       'X-User-Id': String(USER_ID),
@@ -66,6 +68,16 @@ export function currentMonth(): string {
 
 export function formatMoney(value: number): string {
   return `¥${value.toFixed(2)}`
+}
+
+export function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number)
+  const nextM = m === 12 ? 1 : m + 1
+  const nextY = m === 12 ? y + 1 : y
+  return {
+    from: `${month}-01T00:00:00+08:00`,
+    to: `${nextY}-${String(nextM).padStart(2, '0')}-01T00:00:00+08:00`,
+  }
 }
 
 export function formatDateLabel(iso: string): string {

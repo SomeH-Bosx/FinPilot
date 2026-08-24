@@ -8,6 +8,7 @@ import type {
   ParseAndApproveResponse,
   Transaction,
   TransactionListResponse,
+  TransactionPatchPayload,
 } from '@/types/api'
 
 export function fetchEnums() {
@@ -28,12 +29,16 @@ export function fetchTransactions(params?: {
   cursor?: number
   bucket?: string
   account?: string
+  date_from?: string
+  date_to?: string
 }) {
   const search = new URLSearchParams()
   if (params?.limit) search.set('limit', String(params.limit))
   if (params?.cursor) search.set('cursor', String(params.cursor))
   if (params?.bucket) search.set('bucket', params.bucket)
   if (params?.account) search.set('account', params.account)
+  if (params?.date_from) search.set('date_from', params.date_from)
+  if (params?.date_to) search.set('date_to', params.date_to)
   const q = search.toString()
   return request<TransactionListResponse>(`/v1/transactions${q ? `?${q}` : ''}`)
 }
@@ -44,6 +49,8 @@ export function parseAndApprove(text: string, heuristic = false) {
     {
       method: 'POST',
       data: { text },
+      // WeChat hard-caps request timeout around 60s
+      timeout: 55000,
     },
   )
 }
@@ -58,6 +65,7 @@ export function approveSpend(payload: {
   return request(`/v1/ai/approve-spend?skip_llm=true`, {
     method: 'POST',
     data: payload,
+    timeout: 30000,
   })
 }
 
@@ -72,6 +80,17 @@ export function deleteTransaction(id: number) {
   return request(`/v1/transactions/${id}`, { method: 'DELETE' })
 }
 
+export function getTransaction(id: number) {
+  return request<Transaction>(`/v1/transactions/${id}`)
+}
+
+export function updateTransaction(id: number, payload: TransactionPatchPayload) {
+  return request<Transaction>(`/v1/transactions/${id}`, {
+    method: 'PATCH',
+    data: payload,
+  })
+}
+
 export function createIncome(payload: IncomeCreatePayload) {
   return request<{ income: unknown; bucket_snapshot: BucketSnapshot }>(
     '/v1/incomes',
@@ -82,12 +101,15 @@ export function createIncome(payload: IncomeCreatePayload) {
 export function fetchMonthlyAnalysis(month: string, refresh = false) {
   const params = new URLSearchParams({ month })
   if (refresh) params.set('refresh', 'true')
-  return request<MonthlyAnalysisResponse>(`/v1/analysis/monthly?${params}`)
+  return request<MonthlyAnalysisResponse>(`/v1/analysis/monthly?${params}`, {
+    timeout: refresh ? 120000 : 30000,
+  })
 }
 
 export function refreshMonthlyAnalysis(month: string) {
   return request<MonthlyAnalysisResponse>('/v1/analysis/refresh', {
     method: 'POST',
     data: { month },
+    timeout: 120000,
   })
 }
