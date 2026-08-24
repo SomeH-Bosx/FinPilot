@@ -6,11 +6,42 @@
   }
 
   .filters {
+    .section-head {
+      margin-bottom: 4px;
+      gap: 12px;
+    }
+
+    .filter-presets {
+      display: flex;
+      flex-shrink: 0;
+      gap: 12px;
+    }
+
+    .filter-preset {
+      min-width: 88px;
+      padding: 10px 20px;
+      font-size: 24px;
+      line-height: 1.2;
+      color: #2f54eb;
+      text-align: center;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      box-sizing: border-box;
+
+      &.active {
+        font-weight: 600;
+        color: #2f54eb;
+        background: #eef2ff;
+        border-color: #2f54eb;
+      }
+    }
+
     .filter-hint {
       display: block;
       font-size: 22px;
       color: #9ca3af;
-      margin: -8px 0 16px;
+      margin: 0 0 16px;
       line-height: 1.4;
     }
 
@@ -30,6 +61,7 @@
       font-size: 26px;
       color: #374151;
       flex-shrink: 0;
+      width: 140px;
     }
 
     .filter-picker {
