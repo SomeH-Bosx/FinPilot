@@ -20,7 +20,7 @@ export default function LoginGate({ message, loading = false, onRetry }: Props) 
           </View>
         ) : null}
         <Text className='login-gate-hint muted'>
-          真机调试需在后端配置 WECHAT_APP_ID / WECHAT_APP_SECRET
+          需同时配置 WECHAT_APP_ID 与 WECHAT_APP_SECRET，修改 .env 后请重启后端
         </Text>
       </View>
     </View>

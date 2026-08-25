@@ -107,6 +107,57 @@ export function monthRange(month: string): { from: string; to: string } {
   }
 }
 
+export function clientReferenceNow(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}+08:00`
+  )
+}
+
+export function occurredAtToParts(iso: string): { date: string; time: string } {
+  const m = iso.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/)
+  if (m) {
+    return { date: m[1], time: `${m[2]}:${m[3]}` }
+  }
+  const d = new Date(iso)
+  if (!Number.isNaN(d.getTime())) {
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return {
+      date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+      time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    }
+  }
+  const now = clientReferenceNow()
+  return occurredAtToParts(now)
+}
+
+export function partsToOccurredAt(date: string, time: string): string {
+  const [hh = '12', mm = '00'] = time.split(':')
+  return `${date}T${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:00+08:00`
+}
+
+export function formatOccurredAtLabel(iso: string): string {
+  const { date, time } = occurredAtToParts(iso)
+  const [y, m, d] = date.split('-').map(Number)
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+  const wd = weekdays[new Date(y, m - 1, d).getDay()]
+  return `${m}月${d}日 ${wd} ${time}`
+}
+
+export function shiftDate(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  dt.setDate(dt.getDate() + days)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`
+}
+
+export function todayDateString(): string {
+  return occurredAtToParts(clientReferenceNow()).date
+}
+
 export function formatDateLabel(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso

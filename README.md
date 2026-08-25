@@ -1,5 +1,14 @@
 # FinPilot
 
+FinPilot is an AI-powered zero-based budgeting copilot built as a WeChat Mini Program. Income is allocated 100% into budget buckets (with forced savings lock); spending is parsed from natural language, approved by a rule engine (LLM writes copy only), and tracked separately from payment accounts. Stack: Taro/React, FastAPI, SQLite, multi-LLM Provider Adapter, wx.login + Bearer auth.
+
+---
+
+FinPilot 是一款 AI 零基预算 Copilot 微信小程序。收入 100% 零基分仓（储蓄强制锁定），自然语言记消费，规则引擎审批额度（LLM 仅生成文案），预算仓与支付账户分离。技术栈：Taro/React、FastAPI、SQLite、多模型 LLM Adapter、微信静默登录。
+
+---
+
+
 **AI 零基预算 Copilot** — 微信小程序（Taro/React）+ FastAPI + SQLite。
 
 收入先 100% 分入 Budget Bucket，**储蓄仓强制锁定**（可支配 = 收入 − 储蓄分仓）；消费经 NL 解析后由**规则引擎**审批仓额度；LLM 只做结构化解析与文案。**预算仓（能不能花）≠ 支付账户（从哪付）**。领域规则与设计详见 [`docs/`](docs/)。

@@ -32,6 +32,7 @@ from app.services.bucket_catalog import (
 from app.services.buckets import remaining_before_cents_for
 from app.services.heuristic_parse import heuristic_parse_expense
 from app.services.llm_log import log_llm_call
+from app.services.time_resolve import merge_occurred_at
 
 # WeChat wx.request hard-caps around 60s; keep LLM under that with margin.
 _OLLAMA_PARSE_TIMEOUT_S = 45.0
@@ -62,6 +63,22 @@ def _extract_usable(model: ExpenseExtractModel) -> bool:
     if model.intent != "expense":
         return False
     return model.amount is not None and model.bucket is not None
+
+
+def _apply_occurred_at(
+    extract: ExpenseExtractModel,
+    *,
+    text: str,
+    reference_now: str,
+) -> ExpenseExtractModel:
+    if extract.intent != "expense":
+        return extract
+    merged = merge_occurred_at(text, extract.occurred_at, reference_now)
+    if merged == extract.occurred_at:
+        return extract
+    data = extract.model_dump()
+    data["occurred_at"] = merged
+    return ExpenseExtractModel.model_validate(data)
 
 
 async def _llm_structured(
@@ -181,6 +198,8 @@ async def parse_expense(
     if extract is None:
         extract = heuristic
         source = "heuristic"
+
+    extract = _apply_occurred_at(extract, text=text, reference_now=ref)
 
     if extract.intent == "income":
         return {

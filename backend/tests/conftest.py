@@ -15,6 +15,8 @@ def client(tmp_path, monkeypatch):
     db_path = tmp_path / "test.db"
     monkeypatch.setenv("DATABASE_PATH", str(db_path))
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("WECHAT_APP_ID", "")
+    monkeypatch.setenv("WECHAT_APP_SECRET", "")
 
     from app.core.config import get_settings
     from app.llm.factory import reset_provider_cache

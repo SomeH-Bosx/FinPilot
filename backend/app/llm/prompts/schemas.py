@@ -56,6 +56,9 @@ SYSTEM_PROMPT = (
     "budget bucket（预算仓）与 account（支付账户）是不同概念：仓决定能不能花，账户只表示从哪支付。"
     "bucket 必须是给定活跃仓 code 之一；account 不确定则 null。"
     "reference_now 用于解析相对时间；时间输出带时区的 ISO-8601。"
+    "示例：reference_now=2026-08-25T10:00+08:00，user_text=「昨天晚饭火锅128」"
+    "→ occurred_at=2026-08-24T19:00:00+08:00；"
+    "「晚饭火锅120」→ 当天19:00；无日期/餐次/时段词 → 使用 reference_now。"
     "禁止编造用户未提及的精确商户名；不确定则 null。"
     "禁止修改或编造任何由系统提供的统计数字。"
 )

@@ -1,4 +1,4 @@
-import { request } from '@/services/api'
+import { clientReferenceNow, request } from '@/services/api'
 import type {
   BucketCatalogItem,
   BucketSnapshot,
@@ -89,7 +89,7 @@ export function parseAndApprove(text: string, heuristic = false) {
     `/v1/ai/parse-and-approve${heuristic ? '?heuristic=true' : ''}`,
     {
       method: 'POST',
-      data: { text },
+      data: { text, reference_now: clientReferenceNow() },
       timeout: 55000,
     },
   )

@@ -13,6 +13,21 @@ import Taro from '@tarojs/taro'
 import ApprovalBanner from '@/components/ApprovalBanner'
 import { APPROVAL_LABELS } from '@/config'
 import { emitDataChanged } from '@/hooks/useTabRefresh'
+import {
+  approveSpend,
+  createTransaction,
+  fetchEnums,
+  parseAndApprove,
+} from '@/services/finpilot'
+import {
+  clientReferenceNow,
+  formatOccurredAtLabel,
+  occurredAtToParts,
+  partsToOccurredAt,
+  shiftDate,
+  todayDateString,
+} from '@/services/api'
+
 import type {
   AccountCode,
   ApprovalResult,
@@ -21,14 +36,10 @@ import type {
   EnumItem,
   ParseResult,
 } from '@/types/api'
-import {
-  approveSpend,
-  createTransaction,
-  fetchEnums,
-  parseAndApprove,
-} from '@/services/finpilot'
 
 import './index.scss'
+
+const TIME_QUICK = ['08:00', '12:00', '19:00', '22:00']
 
 type Step = 'input' | 'confirm' | 'manual'
 
@@ -47,6 +58,10 @@ export default function SpendNlPage() {
   const [manualNote, setManualNote] = useState('')
   const [manualBucketIdx, setManualBucketIdx] = useState(0)
   const [manualAccountIdx, setManualAccountIdx] = useState(0)
+  const [manualOccurredDate, setManualOccurredDate] = useState(todayDateString())
+  const [manualOccurredTime, setManualOccurredTime] = useState(
+    () => occurredAtToParts(clientReferenceNow()).time,
+  )
 
   useEffect(() => {
     fetchEnums()
@@ -69,6 +84,42 @@ export default function SpendNlPage() {
   const selectedBucket = parse?.bucket || bucketCodes[manualBucketIdx] || 'daily_food'
   const selectedAccount =
     parse?.account || accountCodes[manualAccountIdx] || 'wechat'
+
+  const applyOccurredAt = async (
+    nextParse: ParseResult,
+    occurredAt: string,
+  ): Promise<ParseResult | null> => {
+    if (!nextParse.amount || !nextParse.bucket) return null
+    const updated = { ...nextParse, occurred_at: occurredAt }
+    const res = await approveSpend({
+      amount: nextParse.amount,
+      bucket: nextParse.bucket,
+      occurred_at: occurredAt,
+      merchant: nextParse.merchant,
+      note: nextParse.note,
+    })
+    setParse(updated)
+    setApproval(res as ApprovalResult)
+    return updated
+  }
+
+  const updateOccurred = async (occurredAt: string) => {
+    if (!parse?.amount || !parse.bucket) return
+    setLoading(true)
+    try {
+      const parts = occurredAtToParts(occurredAt)
+      setManualOccurredDate(parts.date)
+      setManualOccurredTime(parts.time)
+      await applyOccurredAt(parse, occurredAt)
+    } catch (err) {
+      Taro.showToast({
+        title: err instanceof Error ? err.message : '更新消费时间失败',
+        icon: 'none',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const onParse = async (heuristic = false) => {
     if (!text.trim()) {
@@ -107,17 +158,26 @@ export default function SpendNlPage() {
         setManualAmount(res.parse.amount ? String(res.parse.amount) : '')
         setManualMerchant(res.parse.merchant || '')
         setManualNote(res.parse.note || '')
+        const parts = occurredAtToParts(res.parse.occurred_at)
+        setManualOccurredDate(parts.date)
+        setManualOccurredTime(parts.time)
         return
       }
       setParse(res.parse)
       setApproval(res.approval || null)
       setOverride(false)
+      const parts = occurredAtToParts(res.parse.occurred_at)
+      setManualOccurredDate(parts.date)
+      setManualOccurredTime(parts.time)
       setStep('confirm')
     } catch {
       Taro.showToast({ title: '解析失败，请手工填写', icon: 'none' })
       setManualAmount('')
       setManualMerchant(text.trim())
       setManualNote('')
+      const nowParts = occurredAtToParts(clientReferenceNow())
+      setManualOccurredDate(nowParts.date)
+      setManualOccurredTime(nowParts.time)
       setStep('manual')
     } finally {
       Taro.hideLoading()
@@ -150,10 +210,10 @@ export default function SpendNlPage() {
     }
     const bucket = bucketCodes[manualBucketIdx] || 'daily_food'
     const account = accountCodes[manualAccountIdx] || 'wechat'
-    const occurredAt = new Date().toISOString()
+    const occurredAt = partsToOccurredAt(manualOccurredDate, manualOccurredTime)
     const merchant = manualMerchant.trim() || null
     const note = manualNote.trim() || null
-    setParse({
+    const draft: ParseResult = {
       amount,
       currency: 'CNY',
       bucket,
@@ -164,10 +224,10 @@ export default function SpendNlPage() {
       confidence: 1,
       needs_clarification: false,
       raw_text: text.trim() || merchant || note || '手工录入',
-    })
+    }
     setLoading(true)
     try {
-      await refreshApproval(amount, bucket, occurredAt, merchant, note)
+      await applyOccurredAt({ ...draft, bucket, account }, occurredAt)
       setOverride(false)
       setStep('confirm')
     } catch (err) {
@@ -321,6 +381,44 @@ export default function SpendNlPage() {
               {accounts[manualAccountIdx]?.label || '微信'}
             </View>
           </Picker>
+          <Text className='label'>消费日期</Text>
+          <Picker
+            mode='date'
+            value={manualOccurredDate}
+            onChange={(e) => setManualOccurredDate(String(e.detail.value))}
+          >
+            <View className='picker'>{manualOccurredDate}</View>
+          </Picker>
+          <View className='chip-row'>
+            {[
+              ['今天', todayDateString()],
+              ['昨天', shiftDate(todayDateString(), -1)],
+              ['前天', shiftDate(todayDateString(), -2)],
+            ].map(([label, date]) => (
+              <View
+                key={label}
+                className='chip'
+                onClick={() => setManualOccurredDate(date)}
+              >
+                {label}
+              </View>
+            ))}
+          </View>
+          <Text className='label'>消费时间</Text>
+          <Picker
+            mode='time'
+            value={manualOccurredTime}
+            onChange={(e) => setManualOccurredTime(String(e.detail.value))}
+          >
+            <View className='picker'>{manualOccurredTime}</View>
+          </Picker>
+          <View className='chip-row'>
+            {TIME_QUICK.map((t) => (
+              <View key={t} className='chip' onClick={() => setManualOccurredTime(t)}>
+                {t}
+              </View>
+            ))}
+          </View>
           <Button className='primary-btn' loading={loading} onClick={onManualSubmit}>
             计算审批
           </Button>
@@ -339,6 +437,44 @@ export default function SpendNlPage() {
         <View className='amount-row'>
           <Text className='amount'>¥{parse?.amount?.toFixed(2)}</Text>
           <Text className='confidence'>置信度 {(parse?.confidence || 0).toFixed(2)}</Text>
+        </View>
+
+        <Text className='label'>消费时间</Text>
+        <Text className='meta'>
+          {parse?.occurred_at ? formatOccurredAtLabel(parse.occurred_at) : '—'}
+        </Text>
+        <Picker
+          mode='date'
+          value={manualOccurredDate}
+          onChange={(e) => {
+            const date = String(e.detail.value)
+            void updateOccurred(partsToOccurredAt(date, manualOccurredTime))
+          }}
+        >
+          <View className='picker-row'>日期：{manualOccurredDate}</View>
+        </Picker>
+        <Picker
+          mode='time'
+          value={manualOccurredTime}
+          onChange={(e) => {
+            const time = String(e.detail.value)
+            void updateOccurred(partsToOccurredAt(manualOccurredDate, time))
+          }}
+        >
+          <View className='picker-row'>时刻：{manualOccurredTime}</View>
+        </Picker>
+        <View className='chip-row'>
+          {TIME_QUICK.map((t) => (
+            <View
+              key={t}
+              className='chip'
+              onClick={() =>
+                void updateOccurred(partsToOccurredAt(manualOccurredDate, t))
+              }
+            >
+              {t}
+            </View>
+          ))}
         </View>
 
         <Picker

@@ -23,23 +23,42 @@ export async function ensureLogin(): Promise<void> {
 
   const loginRes = await Taro.login()
   if (!loginRes.code) {
-    throw new Error('微信登录失败，请重试')
+    throw new Error('wx.login 未返回 code，请确认小程序 AppID 与开发者工具一致')
   }
 
-  const res = await Taro.request<{
+  let res: Taro.request.SuccessCallbackResult<{
     token?: string
-    error?: { message?: string }
-  }>({
-    url: `${API_BASE}/v1/auth/wechat`,
-    method: 'POST',
-    header: { 'Content-Type': 'application/json' },
-    data: { code: loginRes.code },
-    timeout: 15000,
-  })
+    ok?: boolean
+    error?: { code?: string; message?: string }
+  }>
+
+  try {
+    res = await Taro.request({
+      url: `${API_BASE}/v1/auth/wechat`,
+      method: 'POST',
+      header: { 'Content-Type': 'application/json' },
+      data: { code: loginRes.code },
+      timeout: 15000,
+    })
+  } catch (err) {
+    const hint =
+      err instanceof Error && err.message
+        ? err.message
+        : '网络请求失败'
+    throw new Error(
+      `无法连接后端 ${API_BASE}：${hint}。请检查 dev.ts IP、后端是否启动、手机与电脑是否同一 WiFi`,
+    )
+  }
 
   if (res.statusCode >= 400 || !res.data?.token) {
-    const msg = res.data?.error?.message || `登录失败 (${res.statusCode})`
-    throw new Error(msg)
+    const body = res.data as { error?: { code?: string; message?: string } } | string
+    const errObj = typeof body === 'object' && body?.error ? body.error : null
+    const msg =
+      errObj?.message ||
+      (typeof body === 'string' ? body : null) ||
+      `登录失败 (HTTP ${res.statusCode})`
+    const code = errObj?.code ? ` [${errObj.code}]` : ''
+    throw new Error(`${msg}${code}`)
   }
 
   Taro.setStorageSync(TOKEN_KEY, res.data.token)

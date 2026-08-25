@@ -16,6 +16,7 @@
 | Day5 演示 | 完成 | seed/reset、根 README、90s 脚本、简历量化 |
 | Post-Day5 增强 | 完成 | 动态仓 CRUD、分仓百分比/可改、分析看板与推荐 |
 | 微信登录 + 移动 UX | 完成 | wx.login Bearer、Tab 刷新/自定义导航、真机联调路径 |
+| 消费时间解析 | 完成 | 规则解析 occurred_at；无日期词用记录时刻；确认页可改 |
 | 体验版部署 | 暂缓 | `deploy/` 与文档已就绪；域名/云服务器暂不购买 |
 
 ---
@@ -219,6 +220,35 @@ curl.exe "http://127.0.0.1:8000/v1/analysis/monthly?month=2026-08&refresh=true&s
 cd backend && pytest -q                                    # 32 passed
 # 真机登录：backend/.env 填 WECHAT_APP_SECRET → 真机调试先见 LoginGate → 成功后进首页
 # 模拟器免登录：dev.ts 设 TARO_APP_ALLOW_DEV_USER: "true"
+```
+
+---
+
+## 消费时间解析（NL 记一笔）
+
+**做了什么**
+
+- **规则引擎** `time_resolve.py`：从自然语言解析 `occurred_at`；相对日期（昨天/前天/今天）、餐次（早饭 08:00 / 午饭 12:00 / 晚饭 19:00 / 夜宵 22:00）、时段词（早上/下午/晚上等）；**无日期/餐次/时段信号 → 使用 `reference_now`（当前记录时刻）**；规则结果覆盖 LLM 返回的时间。
+- **API**：`parse-expense` / `parse-and-approve` 接收客户端 `reference_now`（ISO 本地时间）。
+- **小程序**：确认页展示并可编辑消费日期/时间（Picker + 快捷餐次）；手工记账修复 `toISOString()` 时区问题；`parseAndApprove` 附带 `clientReferenceNow()`。
+- **测试**：`test_time_resolve.py` 10 例 + 黄金集 `occurred_at` 断言；`conftest` 清空微信 env 避免本地 `.env` 导致 401。
+
+**规则要点**
+
+| 输入示例 | 结果 |
+|----------|------|
+| 昨天晚饭火锅 128 | 昨天 19:00 |
+| 晚饭火锅 128 | 今天 19:00 |
+| 咖啡 32 | **记录时刻**（非当前整点） |
+| 今天午饭 | 今天 12:00 |
+| 今天咖啡 | **记录时刻**（「今天」 alone 不强制餐次时间） |
+
+**验收复查**
+
+```text
+cd backend && pytest -q                                    # 45 passed
+# 小程序：记一笔 →「昨天晚饭火锅 128」确认页应为昨天 19:00
+# 「咖啡 32」应为打开页面时的记录时间；可手动改日期/时间后提交
 ```
 
 ---

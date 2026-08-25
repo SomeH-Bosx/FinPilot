@@ -3,9 +3,10 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from app.core.timeutil import CN_TZ, parse_dt, relative_day
+from app.core.timeutil import CN_TZ, parse_dt
 from app.schemas.common import ExpenseExtractModel
 from app.services.bucket_catalog import DEFAULT_KEYWORDS
+from app.services.time_resolve import resolve_occurred_at
 
 _AMOUNT_RE = re.compile(
     r"(?P<amount>\d+(?:\.\d{1,2})?)\s*元?|(?:¥|￥)\s*(?P<amount2>\d+(?:\.\d{1,2})?)"
@@ -72,13 +73,8 @@ def _extract_merchant(text: str) -> str | None:
 
 
 def _occurred_at(text: str, reference: datetime) -> str:
-    if "昨天" in text or "昨日" in text:
-        return relative_day(reference, days=-1, hour=19)
-    if "上周" in text:
-        return relative_day(reference, days=-7, hour=12)
-    if "今天" in text or "今日" in text:
-        return relative_day(reference, days=0, hour=12)
-    return reference.astimezone(CN_TZ).replace(microsecond=0).isoformat()
+    ref_iso = reference.astimezone(CN_TZ).replace(microsecond=0).isoformat()
+    return resolve_occurred_at(text, ref_iso).occurred_at
 
 
 def heuristic_parse_expense(

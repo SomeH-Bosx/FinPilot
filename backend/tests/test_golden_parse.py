@@ -48,6 +48,21 @@ def test_golden_heuristic_parse():
         assert m.needs_clarification is needs, text
 
 
+def test_golden_yesterday_occurred_at():
+    m = heuristic_parse_expense("昨天美团外卖 45，微信", reference_now=REF)
+    assert m.occurred_at.startswith("2026-08-19T19:00:00")
+
+
+def test_golden_dinner_occurred_at():
+    m = heuristic_parse_expense("晚饭火锅 120 微信", reference_now=REF)
+    assert m.occurred_at.startswith("2026-08-20T19:00:00")
+
+
+def test_golden_no_date_uses_reference():
+    m = heuristic_parse_expense("滴滴打车 35", reference_now=REF)
+    assert m.occurred_at == REF
+
+
 def test_golden_colleague_note():
     m = heuristic_parse_expense("和同事午饭 人均45", reference_now=REF)
     assert m.note == "和同事"
